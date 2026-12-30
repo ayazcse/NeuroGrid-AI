@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownRight, ArrowUpRight, Bell, Building2, ChevronDown, CircleHelp, CloudSun, Command, Cpu, Droplets, Gauge, Layers3, MapPinned, Maximize2, Menu, Radio, Search, Settings2, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bell, Building2, ChevronDown, CircleHelp, CloudSun, Command, Cpu, Droplets, Gauge, Layers3, MapPinned, Maximize2, Menu, Radio, Search, Settings2, ShieldCheck, Sparkles, Zap, Car, Leaf, Thermometer, Train, Waves, CheckCircle2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, LineChart, BarChart, Bar } from "recharts";
 import CityScene from "./CityScene";
 
@@ -103,72 +103,71 @@ export default function App() {
   }, [selected]);
   const chartData = (telemetry.length ? telemetry.map(point => ({ time: new Date(point.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }), traffic: point.traffic_index, energy: point.energy_index, pollution: point.pollution_index })) : trend).map(d => ({ ...d, traffic: Math.min(100, d.traffic + trafficBoost), energy: Math.min(100, d.energy + energyBoost) }));
 
-  return <div className="app-shell">
+  const [zone, setZone] = useState("All");
+  const [heatmap, setHeatmap] = useState(true);
+  const [layers, setLayers] = useState({ buildings: true, roads: true, green: true, flood: false, air: true, sensors: true });
+  const [period, setPeriod] = useState("Live");
+  const zoneDistrict = zone === "All" ? district : districts.find(d => d.id === zone.toLowerCase()) || district;
+  const alerts = [
+    { time: "14:30", text: "Traffic intensity elevated on primary corridor", level: "high" },
+    { time: "14:28", text: "Air quality index trending down", level: "good" },
+    { time: "14:26", text: "Water capacity watch · East Innovation", level: "warn" },
+    { time: "14:24", text: "Metro network operating on schedule", level: "good" },
+    { time: "14:20", text: "Energy demand above district baseline", level: "warn" }
+  ];
+  const setLayer = (key: keyof typeof layers) => setLayers(prev => ({ ...prev, [key]: !prev[key] }));
+
+  return <div className="app-shell command-shell">
     <aside className={mobileNav ? "sidebar open" : "sidebar"}>
-      <div className="brand"><div className="brand-mark"><Layers3 size={21}/></div><div><b>NEUROGRID</b><small>URBAN INTELLIGENCE</small></div></div>
-      <div className="workspace"><div className="workspace-icon"><Building2 size={17}/></div><div><b>Metro City Alpha</b><small>DEMO ENVIRONMENT</small></div><ChevronDown size={15}/></div>
-      <div className="nav-caption">PLATFORM</div>
-      {["Overview", "City Digital Twin", "Mobility", "Environment", "Energy & Water", "AI Forecasts", "Scenario Lab"].map((item, i) => {
-        const Icon = [Gauge, Layers3, MapPinned, CloudSun, Zap, Sparkles, Cpu][i];
-        return <button className={section === item ? "nav-item active" : "nav-item"} key={item} onClick={() => { setSection(item); setMobileNav(false); }}><Icon size={17}/><span>{item}</span>{item === "AI Forecasts" && <i className="nav-new">AI</i>}</button>;
+      <div className="brand"><div className="brand-mark"><Layers3 size={24}/></div><div><b>NEUROGRID AI</b><small>URBAN INTELLIGENCE</small></div></div>
+      <div className="nav-caption">CITY OPERATIONS</div>
+      {["City Digital Twin", "Overview", "Mobility", "Environment", "Energy & Water", "AI Forecasts", "Scenario Lab", "Alerts", "Settings"].map((item, i) => {
+        const Icon = [Layers3, Gauge, Car, Leaf, Zap, Activity, Cpu, Bell, Settings2][i];
+        return <button className={(section === item || (section === "Overview" && item === "Overview")) ? "nav-item active" : "nav-item"} key={item} onClick={() => { setSection(item === "City Digital Twin" ? "Overview" : item); setMobileNav(false); }}>
+          <Icon size={18}/><span>{item}</span>{item === "Alerts" && <i className="nav-count">7</i>}
+        </button>;
       })}
-      <div className="sidebar-bottom"><div className="system-status"><span className="pulse-dot"/> All demo services operational</div><div className="profile"><div className="avatar">NG</div><div><b>City Operations</b><small>Administrator</small></div><Settings2 size={17}/></div></div>
+      <div className="sidebar-bottom"><div className="command-status"><span className="pulse-dot"/> All systems online<small>Last updated · 14:32:18</small></div><div className="profile"><div className="avatar">NG</div><div><b>City Operations</b><small>Administrator</small></div><Settings2 size={17}/></div></div>
     </aside>
-
-    <main className="main-area">
-      <header className="topbar"><button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button><div className="breadcrumb">Workspace <span>/</span> <b>{section}</b></div><div className="top-actions"><div className="live-indicator"><span className="pulse-dot"/> {apiStatus === "online" ? "API CONNECTED" : apiStatus === "checking" ? "CONNECTING API" : "DEMO FALLBACK"}</div><button className="icon-btn"><Search size={18}/></button><button className="icon-btn notification"><Bell size={18}/><i/></button><div className="top-avatar">NG</div></div></header>
-
-      <div className="page-content">
-        <div className="page-heading"><div><div className="eyebrow"><span/> SMART CITY DIGITAL TWIN <span className="version">PLATFORM 1.0</span></div><h1>{section === "Overview" ? "City intelligence, in real time." : section}</h1><p>Unified operational visibility across mobility, environment and urban utilities.</p></div><button className="date-button"><Radio size={15}/> Live demo feed <ChevronDown size={14}/></button></div>
-
-        {section !== "Overview" && <OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} />}\n        {section === "Overview" && <>\n        <div className="metric-grid">
-          <Metric icon={Activity} label="Mobility index" value={format((apiSummary?.mobility_index ?? 68) + trafficBoost * .25)} unit="/100" change="API" positive />
-          <Metric icon={CloudSun} label="Air quality index" value={format(apiSummary?.air_quality_index ?? 42)} unit=" AQI" change="API" positive />
-          <Metric icon={Zap} label="Energy demand" value={format((apiSummary?.energy_demand_mw ?? 8.42) + energyBoost * .04)} unit=" MW" change="API" positive={false}/>
-          <Metric icon={Droplets} label="Water network" value={format(apiSummary?.water_network_capacity_pct ?? 96.4)} unit="%" change="API" positive />
+    <main className="main-area command-main">
+      <header className="command-topbar">
+        <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button>
+        <div className="command-brand-mini"><span className="pulse-dot"/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div>
+        <div className="command-top-metrics">
+          <div className="top-metric"><span className="top-metric-icon"><Building2/></span><div><b>1.24M</b><small>Population <em>▲ 1.2%</em></small></div></div>
+          <div className="top-metric"><span className="top-metric-icon"><Car/></span><div><b>{format(apiSummary?.mobility_index ?? 68)}%</b><small>Traffic flow <em>▲ 3.5%</em></small></div></div>
+          <div className="top-metric"><span className="top-metric-icon"><Leaf/></span><div><b>{Math.max(0,100-(apiSummary?.air_quality_index ?? 42))}%</b><small>Air quality <em>▲ 0.8%</em></small></div></div>
+          <div className="top-metric"><span className="top-metric-icon amber"><Zap/></span><div><b>{format(100-(apiSummary?.energy_demand_mw ?? 8))}%</b><small>Energy efficiency <em>▲ 1.1%</em></small></div></div>
         </div>
-
-        <div className="content-grid">
-          <section className="panel twin-panel">
-            <div className="panel-header"><div><div className="panel-kicker">SPATIAL OPERATIONS</div><h2>Interactive city twin</h2></div><div className="panel-tools"><span className="mini-live"><i/> DEMO STREAM</span><button className="icon-btn"><Maximize2 size={16}/></button></div></div>
-            <CityScene districts={districts} selectedId={selected} onSelect={setSelected}/>
-            <div className="district-strip">{districts.map(d => <button key={d.id} className={selected === d.id ? "district-chip selected" : "district-chip"} onClick={() => setSelected(d.id)}><span style={{ background: d.color }}/>{d.name}</button>)}</div>
+        <div className="weather-pill"><CloudSun/><b>28°C</b><small>Clear sky</small></div>
+        <button className="admin-pill"><span className="avatar">NG</span><span><b>Admin</b><small>Smart City HQ</small></span><ChevronDown size={14}/></button>
+      </header>
+      <div className="command-content">
+        {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost}/></> :
+        <>
+          <section className="command-hero">
+            <div className="command-heading"><div><div className="eyebrow"><span/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div><h1>Smart City Command Center</h1><p>Real-time monitoring, intelligent insights and predictive decisions for a smarter tomorrow.</p></div>
+              <div className="period-switch">{["Live","1h","6h","24h","7d"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p}</button>)}</div>
+            </div>
+            <div className="city-stage">
+              <CityScene districts={districts} selectedId={selected} onSelect={setSelected}/>
+              <div className="zone-filter"><span>City zones</span>{["All","Central","North","East","West"].map((z,i)=><button key={z} className={zone===z?"selected":""} onClick={()=>{setZone(z);if(i>0)setSelected(districts[i-1].id);}}>{z}</button>)}</div>
+              <div className="stage-traffic-card"><b>Traffic flow</b><div className="mini-spark"><svg viewBox="0 0 160 42" preserveAspectRatio="none"><path d="M0 32 C18 29 17 17 33 24 S52 34 67 19 S86 26 103 12 S125 22 140 7 S153 14 160 3" fill="none" stroke="#20d7ed" strokeWidth="2.5"/></svg></div><strong>{format(apiSummary?.mobility_index ?? 68)}% <em>▲ 3.5%</em></strong></div>
+              <div className="stage-district-tag tag-central"><CheckCircle2/><span><b>{zoneDistrict.name}</b><small>{Math.max(0,100-zoneDistrict.risk*2)}% <em>Healthy</em></small></span></div>
+              <div className="stage-heatmap"><div><b>Risk heatmap</b><button className={heatmap?"toggle-on":"toggle-off"} onClick={()=>setHeatmap(v=>!v)}><i/></button></div><div className="heatmap-art"><span/><span/><span/><span/><span/><span/><span/><span/><span/></div></div>
+              <div className="stage-layers"><b>GIS layers</b>{([["buildings","Buildings"],["roads","Road network"],["green","Green spaces"],["flood","Flood risk"],["air","Air quality"],["sensors","Sensor network"]] as const).map(([key,label])=><button key={key} onClick={()=>setLayer(key)}><i className={layers[key]?"checked":""}>{layers[key]?"✓":""}</i>{label}</button>)}</div>
+            </div>
           </section>
-
-          <section className="panel district-panel">
-            <div className="panel-header"><div><div className="panel-kicker">DISTRICT INTELLIGENCE</div><h2>{district.name}</h2></div><span className="risk-badge">{riskLoading ? "SCORING…" : (riskData?.risk_band || (district.risk <= 2 ? "LOW" : district.risk === 3 ? "MODERATE" : "HIGH")).toUpperCase()}</span></div>
-            <div className="district-score"><div><span>Composite pressure score</span><strong>{riskData ? format(riskData.risk_score) : format((district.traffic + district.energy + district.air) / 3)}</strong></div><div className="score-ring"><span>{riskData ? format(riskData.risk_score) : `${district.risk}/5`}</span><small>risk score</small></div></div>
-            {[["Traffic load", district.traffic + trafficBoost, "#39c8e2"], ["Air quality pressure", district.air, "#d4a75f"], ["Energy utilization", district.energy + energyBoost, "#a88af2"], ["Water capacity", district.water, "#55b9a4"]].map(([label, value, color]: any) => <div className="bar-metric" key={label}><div><span>{label}</span><b>{format(value)}%</b></div><div className="bar-track"><i style={{ width: Math.min(100, value) + "%", background: color }}/></div></div>)}
-            <div className="insight-box"><Sparkles size={16}/><div><b>AI operational insight</b><p>{district.risk >= 4 ? "Elevated mobility and energy pressure detected. Review peak-hour demand and dispatch options." : "District operating within expected demo thresholds. Continue monitoring peak-hour patterns."}</p></div></div>
+          <section className="command-bottom-grid">
+            <div className="command-card environment-card"><div className="command-card-title">Environmental index</div><div className="gauge-row">
+              {[{icon:Leaf,value:92,label:"Air quality",color:"green"},{icon:Droplets,value:95,label:"Water quality",color:"blue"},{icon:Thermometer,value:34,label:"Temperature",color:"amber"}].map(item=><div className="gauge-item" key={item.label}><div className={"gauge-ring "+item.color}><item.icon/><b>{item.value}{item.label==="Temperature"?"°C":"%"}</b></div><small>{item.label}</small></div>)}
+            </div><div className="bottom-spark"><svg viewBox="0 0 300 42" preserveAspectRatio="none"><path d="M0 31 Q20 19 38 27 T75 20 T110 24 T148 11 T183 18 T221 8 T260 15 T300 5" fill="none" stroke="#16d8a0" strokeWidth="2.4"/></svg></div></div>
+            <div className="command-card forecast-card"><div className="command-card-head"><b>Urban forecasts (next 24h)</b><button onClick={()=>setSection("AI Forecasts")}>Show details →</button></div>{[{icon:Car,label:"Traffic congestion",status:"↑ High",tone:"red"},{icon:Leaf,label:"Air quality",status:"↓ Good",tone:"green"},{icon:CloudSun,label:"Heatwave risk",status:"↑ Moderate",tone:"amber"},{icon:Waves,label:"Flood risk",status:"↓ Low",tone:"blue"}].map(row=><div className="forecast-line" key={row.label}><row.icon/><span>{row.label}</span><b className={row.tone}>{row.status}</b></div>)}</div>
+            <div className="command-card alerts-card"><div className="command-card-head"><b>Live alerts <i>7</i></b><button onClick={()=>setSection("Alerts")}>View all →</button></div>{alerts.slice(0,5).map(alert=><div className="alert-line" key={alert.time}><i className={alert.level}/><time>{alert.time}</time><span>{alert.text}</span></div>)}</div>
+            <div className="command-card systems-card"><div className="command-card-title">City systems</div><div className="systems-content"><div className="health-donut"><b>99.1%</b><small>Overall health</small></div><div className="system-list">{["Traffic","Power","Water","Public safety","Environment"].map(label=><span key={label}><CheckCircle2/>{label}<b>✓</b></span>)}</div></div><button className="prediction-banner" onClick={()=>setSection("AI Forecasts")}>✧ AI prediction: City in safe zone</button></div>
           </section>
-        </div>
-
-        <div className="lower-grid">
-          <section className="panel chart-panel"><div className="panel-header"><div><div className="panel-kicker">24-HOUR SIGNAL HISTORY</div><h2>Urban systems performance</h2></div><span className="chart-unit">INDEXED VALUES</span></div><div className="chart-legend"><span><i className="legend-line cyan"/> Mobility</span><span><i className="legend-line purple"/> Energy</span><span><i className="legend-line amber"/> Pollution</span></div><div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData}><defs><linearGradient id="traffic" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#36c8e3" stopOpacity={0.25}/><stop offset="100%" stopColor="#36c8e3" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#1c3445" strokeDasharray="3 5"/><XAxis dataKey="time" tick={{ fill: "#7890a2", fontSize: 10 }} interval={3}/><YAxis tick={{ fill: "#7890a2", fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={{ background: "#102234", border: "1px solid #254256", borderRadius: 10, color: "#e6f3fa" }}/><Area type="monotone" dataKey="traffic" stroke="#36c8e3" fill="url(#traffic)" strokeWidth={2} name="Mobility"/><Area type="monotone" dataKey="energy" stroke="#a88af2" fill="transparent" strokeWidth={2} name="Energy"/><Area type="monotone" dataKey="pollution" stroke="#d4a75f" fill="transparent" strokeWidth={2} name="Pollution"/></AreaChart></ResponsiveContainer></div></section>
-          <section className="panel scenario-panel"><div className="panel-header"><div><div className="panel-kicker">DECISION SUPPORT</div><h2>Scenario lab</h2></div><span className="beta-tag">WHAT-IF</span></div><p className="scenario-copy">Adjust demand assumptions to explore their effect on district operating pressure.</p><div className="scenario-control"><div><label>Traffic demand shift</label><b>{trafficBoost > 0 ? "+" : ""}{trafficBoost}%</b></div><input type="range" min="-20" max="30" value={trafficBoost} onChange={e => { setTrafficBoost(Number(e.target.value)); setSimulation(true); }}/></div><div className="scenario-control"><div><label>Energy demand shift</label><b>{energyBoost > 0 ? "+" : ""}{energyBoost}%</b></div><input type="range" min="-20" max="30" value={energyBoost} onChange={e => { setEnergyBoost(Number(e.target.value)); setSimulation(true); }}/></div><div className="scenario-result"><div><span>Projected district pressure</span><strong>{format(Math.min(100, (district.traffic + trafficBoost + district.energy + energyBoost + district.air) / 3))}<small>/100</small></strong></div><span className={simulation ? "simulation-tag active" : "simulation-tag"}>{simulation ? "SCENARIO ACTIVE" : "BASELINE"}</span></div><button className="reset-button" onClick={() => { setTrafficBoost(0); setEnergyBoost(0); setSimulation(false); }}>Reset to baseline</button></section>
-        </div>
-
-        <div className="insights-grid">
-          <section className="panel anomaly-panel">
-            <div className="panel-header"><div><div className="panel-kicker">MACHINE-ASSISTED MONITORING</div><h2>AI anomaly detection</h2></div><span className="beta-tag">{apiStatus === "online" ? `${anomalies.length} FINDINGS` : "DEMO MODE"}</span></div>
-            <p className="scenario-copy">Robust median-absolute-deviation screening across generated city telemetry. Findings are illustrative, not verified sensor incidents.</p>
-            {apiStatus === "offline" && <div className="api-notice">Backend unavailable. Showing built-in demonstration data. Start FastAPI or configure VITE_API_URL to enable API insights.</div>}
-            {apiStatus === "online" && anomalies.length === 0 && <div className="empty-insight">No observations crossed the current anomaly threshold.</div>}
-            {anomalies.slice(0, 5).map((item, index) => <div className="anomaly-row" key={`${item.timestamp}-${item.metric}-${index}`}>
-              <span className={item.severity === "high" ? "anomaly-severity high" : "anomaly-severity"}>{item.severity.toUpperCase()}</span>
-              <div className="anomaly-main"><b>{item.metric.replace("_index", "").replace("_", " ")}</b><small>{new Date(item.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</small></div>
-              <div className="anomaly-value"><b>{item.observed.toFixed(1)}</b><small>Z {item.robust_z_score.toFixed(2)}</small></div>
-            </div>)}
-          </section>
-          <section className="panel risk-drivers-panel">
-            <div className="panel-header"><div><div className="panel-kicker">EXPLAINABLE AI</div><h2>District risk drivers</h2></div><span className="beta-tag">WEIGHTED INDEX</span></div>
-            <p className="scenario-copy">{district.name} · Transparent component contribution to the district risk score.</p>
-            {riskData?.top_pressure_drivers?.map((driver: any) => <div className="bar-metric" key={driver.component}><div><span>{driver.component.replace("_", " ")}</span><b>{driver.weighted_contribution.toFixed(1)} pts</b></div><div className="bar-track"><i style={{ width: `${Math.min(100, driver.weighted_contribution * 2.5)}%`, background: "#55c8dc" }}/></div></div>)}
-            {!riskData && <div className="empty-insight">{riskLoading ? "Calculating district risk…" : "Risk API unavailable; using local demo profile."}</div>}
-            <div className="api-footnote">Method: explainable_weighted_index_v1 · Synthetic demo data</div>
-          </section>
-        </div>
-        <footer className="footer"><span><ShieldCheck size={14}/> DEMONSTRATION ENVIRONMENT · NOT A LIVE MUNICIPAL CONTROL SYSTEM</span><span>NEUROGRID AI <b>•</b> URBAN INTELLIGENCE</span></footer>\n        </>}
+          <footer className="command-footer"><span>DEMONSTRATION ENVIRONMENT · SYNTHETIC TELEMETRY · NOT A LIVE MUNICIPAL CONTROL SYSTEM</span><span className={apiStatus==="online"?"api-good":"api-demo"}><i/> {apiStatus==="online"?"API CONNECTED":"DEMO DATA"} · NEUROGRID AI</span></footer>
+        </>}
       </div>
     </main>
   </div>;

@@ -155,7 +155,7 @@ export default function App() {
     </aside>
     <main className="main-area command-main">
       <header className="command-topbar">
-        <button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button>
+        <button className="icon-btn mobile-menu" aria-label={mobileNav ? "Close navigation" : "Open navigation"} aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button>
         <div className="command-brand-mini"><span className="pulse-dot"/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div>
         <div className="command-top-metrics">
           <div className="top-metric"><span className="top-metric-icon"><Building2/></span><div><b>{String(districts.length).padStart(2,"0")}</b><small>Demo districts <em>Sample</em></small></div></div>
@@ -164,7 +164,7 @@ export default function App() {
           <div className="top-metric"><span className="top-metric-icon amber"><Zap/></span><div><b>{format(100-(apiSummary?.energy_demand_mw ?? 8))}%</b><small>Energy efficiency <em>▲ 1.1%</em></small></div></div>
         </div>
         <div className="weather-pill"><CloudSun/><b>DEMO</b><small>Data mode</small></div>
-        <button className="admin-pill"><span className="avatar">NG</span><span><b>Demo user</b><small>Preview workspace</small></span><ChevronDown size={14}/></button>
+        <button className="admin-pill" aria-label="Open platform settings" onClick={() => setSection("Settings")}><span className="avatar">NG</span><span><b>Demo user</b><small>Preview workspace</small></span><ChevronDown size={14}/></button>
       </header>
       <div className="command-content">
         {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} apiStatus={apiStatus} storageStatus={storageStatus}/></> :

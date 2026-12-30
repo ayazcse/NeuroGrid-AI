@@ -39,6 +39,7 @@ DISTRICTS = [
 
 class TelemetryIngestRequest(BaseModel):
     district_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    event_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"]
     value: float = Field(ge=-100000, le=100000)
     unit: str = Field(default="index", min_length=1, max_length=24)
@@ -55,6 +56,14 @@ class TelemetryIngestRequest(BaseModel):
 
 class BatchTelemetryIngestRequest(BaseModel):
     records: list[TelemetryIngestRequest] = Field(min_length=1, max_length=250)
+
+    @field_validator("records")
+    @classmethod
+    def event_ids_must_be_unique_within_batch(cls, records: list[TelemetryIngestRequest]):
+        event_ids = [record.event_id for record in records if record.event_id]
+        if len(event_ids) != len(set(event_ids)):
+            raise ValueError("event_id values must be unique within a batch")
+        return records
 
 
 def _configured_tenant_keys() -> list[tuple[str, str]]:
@@ -306,6 +315,7 @@ def ingest_telemetry(request: TelemetryIngestRequest, tenant_id: str = Depends(r
     try:
         record_id = insert_telemetry(
             tenant_id=tenant_id,
+            event_id=request.event_id,
             district_id=request.district_id,
             metric=request.metric,
             value=request.value,
@@ -325,6 +335,7 @@ def ingest_telemetry_batch(request: BatchTelemetryIngestRequest, tenant_id: str 
         raise HTTPException(status_code=503, detail="Durable storage is not configured")
     records = [
         {
+            "event_id": item.event_id,
             "district_id": item.district_id,
             "metric": item.metric,
             "value": item.value,

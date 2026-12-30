@@ -91,6 +91,66 @@ function TrafficFleet() {
   return <>{fleet.map((car, i) => <Vehicle key={i} {...car} />)}</>;
 }
 
+function WaterwayAndBridge() {
+  const lampMat = new THREE.MeshStandardMaterial({ color: "#e8c887", emissive: "#db9e42", emissiveIntensity: 1.4 });
+  return <group>
+    <mesh position={[22.7, -0.005, 0]} receiveShadow>
+      <boxGeometry args={[2.6, 0.035, 48]} />
+      <meshPhysicalMaterial color="#164c61" roughness={0.22} metalness={0.24} clearcoat={0.85} clearcoatRoughness={0.12} />
+    </mesh>
+    {[-24.1, -21.3].map(x => <mesh key={x} position={[x, 0.06, 0]} receiveShadow>
+      <boxGeometry args={[0.18, 0.12, 48]} />
+      <meshStandardMaterial color="#637d7d" roughness={0.88} />
+    </mesh>)}
+    {Array.from({ length: 24 }, (_, i) => <mesh key={i} position={[22.7 + Math.sin(i * 0.9) * 0.72, 0.018, -22 + i * 1.9]} rotation={[0, Math.sin(i * 0.8) * 0.18, 0]}>
+      <boxGeometry args={[0.65, 0.008, 0.025]} />
+      <meshBasicMaterial color="#63c7d8" transparent opacity={0.3} />
+    </mesh>)}
+    <mesh position={[22.7, 0.17, 0]} castShadow receiveShadow>
+      <boxGeometry args={[5.7, 0.24, 3.15]} />
+      <meshStandardMaterial color="#4a5e69" roughness={0.82} />
+    </mesh>
+    {[-1.55, 1.55].map(z => <group key={z} position={[22.7, 0.53, z]}>
+      <mesh><boxGeometry args={[5.7, 0.09, 0.12]} /><meshStandardMaterial color="#9aa8ac" metalness={0.45} roughness={0.48} /></mesh>
+      {Array.from({ length: 12 }, (_, i) => <mesh key={i} position={[-2.7 + i * 0.49, 0.34, 0]}>
+        <boxGeometry args={[0.065, 0.62, 0.065]} /><meshStandardMaterial color="#94a6ac" metalness={0.5} roughness={0.42} />
+      </mesh>)}
+    </group>)}
+    {[-2.4, 2.4].map(x => <group key={x} position={[22.7 + x, 0.34, 0]}>
+      {[-1.1, 1.1].map(z => <mesh key={z} position={[0, -0.08, z]}><boxGeometry args={[0.24, 0.65, 0.24]} /><meshStandardMaterial color="#7f9298" roughness={0.82} /></mesh>)}
+    </group>)}
+    {[-2.15, 2.15].map(x => <group key={x} position={[22.7 + x, 0.7, 0]}>
+      <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.045, 0.07, 0.5, 8]} /><meshStandardMaterial color="#9ba9aa" /></mesh>
+      <mesh position={[0, 0.5, 0]}><sphereGeometry args={[0.11, 10, 10]} /><primitive object={lampMat} attach="material" /></mesh>
+    </group>)}
+  </group>;
+}
+
+function StreetFurniture() {
+  const lights = useMemo(() => {
+    const positions: [number, number][] = [];
+    [-20, -10, 0, 10, 20].forEach((road, index) => {
+      [-15, -5, 5, 15].forEach((along, i) => {
+        if ((index + i) % 2 === 0) positions.push([road + (index % 2 ? 1.12 : -1.12), along]);
+      });
+    });
+    return positions;
+  }, []);
+  return <group>
+    {lights.map(([x, z], index) => <group key={index} position={[x, 0.08, z]}>
+      <mesh position={[0, 1.55, 0]}><cylinderGeometry args={[0.045, 0.07, 3.1, 8]} /><meshStandardMaterial color="#647985" metalness={0.62} roughness={0.4} /></mesh>
+      <mesh position={[0.28, 3.03, 0]} rotation={[0, 0, -0.22]}><boxGeometry args={[0.68, 0.055, 0.07]} /><meshStandardMaterial color="#71858d" metalness={0.55} /></mesh>
+      <mesh position={[0.56, 2.94, 0]}><boxGeometry args={[0.3, 0.1, 0.18]} /><meshStandardMaterial color="#d8c08a" emissive="#d8a24c" emissiveIntensity={0.9} /></mesh>
+      {index % 4 === 0 && <pointLight position={[0.56, 2.8, 0]} color="#f0c879" intensity={1.1} distance={5} decay={2} />}
+    </group>)}
+    {[-10, 10].map((x) => [-10, 10].map((z) => <group key={x + ":" + z} position={[x + 1.05, 0.08, z + 1.05]}>
+      <mesh position={[0, 1.05, 0]}><cylinderGeometry args={[0.045, 0.06, 2.1, 8]} /><meshStandardMaterial color="#5f747e" metalness={0.48} /></mesh>
+      <mesh position={[0, 1.98, 0]}><boxGeometry args={[0.28, 0.55, 0.23]} /><meshStandardMaterial color="#283e4b" /></mesh>
+      {[0.18, 0, -0.18].map((y, i) => <mesh key={i} position={[0, 1.98 + y, 0.12]}><circleGeometry args={[0.055, 12]} /><meshBasicMaterial color={i === 0 ? "#e65e55" : i === 1 ? "#e6c45d" : "#4dc69a"} /></mesh>)}
+    </group>))}
+  </group>;
+}
+
 function GreenSpaces() {
   return <group>
     {[-15, 15].map((x) => [-15, 15].map((z) => <group key={x + ":" + z} position={[x, 0.08, z]}>
@@ -150,7 +210,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">3D URBAN MODEL · 144 BUILDINGS · ROAD NETWORK</span>
+      <span className="twin-quality">3D URBAN MODEL · 144 BUILDINGS · 28 VEHICLES · GIS OVERLAY</span>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 38 }} shadows dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <color attach="background" args={["#101a22"]} />
@@ -162,6 +222,8 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <Stars radius={100} depth={45} count={500} factor={2.5} saturation={0.1} fade speed={0.12} />
       <Terrain />
       {showRoads && <RoadNetwork />}
+      {showRoads && <WaterwayAndBridge />}
+      {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} heatmap={heatmap || Boolean(layers?.flood || layers?.air)} />}

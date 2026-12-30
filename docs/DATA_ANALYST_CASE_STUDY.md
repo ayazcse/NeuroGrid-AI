@@ -46,7 +46,7 @@ The SQL examples in backend/sql/analytics_examples.sql target PostgreSQL's telem
 
 1. Open the live dashboard and explain that the city scene is a procedural spatial context, not a surveyed live city.
 2. Open **Data Analytics** and explain the difference between synthetic built-in telemetry and an uploaded dataset.
-3. Upload a small, non-sensitive CSV with a timestamp, category / site and numeric measures. Explain missingness, duplicates, IQR outliers, P95 and correlation.
+3. Upload the ready-to-use [synthetic sample CSV](https://neurogrid-ai.onrender.com/sample-urban-telemetry.csv), or a small, non-sensitive dataset with a timestamp, category / site and numeric measures. The sample intentionally contains a missing value, a duplicate row and an illustrative outlier. Explain missingness, duplicates, IQR outliers, P95 and correlation.
 4. Open **AI Forecasts** and explain train/test chronology, MAE, RMSE, R² and comparison against the seasonal baseline; explicitly disclose the current synthetic training data.
 5. Open **Alerts**, adjust a threshold and show the stateless rule evaluation preview.
 6. Explain that customer deployments can configure their own PostgreSQL database and tenant API keys for persisted rules and alert history; no hardware purchase is required from the software developer.

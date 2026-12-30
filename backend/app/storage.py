@@ -106,9 +106,11 @@ def insert_telemetry_batch(*, tenant_id: str, records: list[dict]) -> list[int]:
         value_rows.append("(" + ", ".join(placeholders) + ")")
     statement = text("""
         INSERT INTO telemetry_records
-            (tenant_id, district_id, metric, value, unit, observed_at, source)
+            (tenant_id, event_id, district_id, metric, value, unit, observed_at, source)
         VALUES
             """ + ", ".join(value_rows) + """
+        ON CONFLICT (tenant_id, event_id) WHERE event_id IS NOT NULL
+        DO UPDATE SET event_id = EXCLUDED.event_id
         RETURNING id
     """)
     with engine.begin() as conn:

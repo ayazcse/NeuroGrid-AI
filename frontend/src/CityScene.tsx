@@ -125,8 +125,8 @@ function Terrain() {
       return ((a * (1 - ty) + b * ty) - base) * 0.04;
     };
     for (let i = 0; i < p.count; i++) {
-      const gx = Math.round((p.getX(i) + 24) / 48 * 72);
-      const gy = Math.round((p.getY(i) + 24) / 48 * 72);
+      const gx = (p.getX(i) + 24) / 48 * 72;
+      const gy = (p.getY(i) + 24) / 48 * 72;
       p.setZ(i, sample(gx, gy));
     }
     g.computeVertexNormals();

@@ -15,7 +15,7 @@ A deployment administrator configures `TENANT_API_KEYS` on the API service as a 
 
 Use a secret manager / Render environment secret. Do not commit actual keys, put them in the browser, or share one tenant's key with another tenant. The API rejects configured keys shorter than 32 characters. Changing the mapping revokes credentials removed from it; rotate credentials with a controlled deploy.
 
-## 2. Send one measurement
+## 2. Discover the authenticated tenant contract\n\nCall `GET /api/tenant/profile` with the `X-API-Key` header to retrieve the resolved tenant ID, whether durable storage is configured, supported metrics and ingestion capabilities. It never returns the API key.\n\n## 3. Send one measurement
 
 ```bash
 curl -X POST "https://neurogrid-ai-api.onrender.com/api/telemetry/ingest" \
@@ -33,7 +33,7 @@ curl -X POST "https://neurogrid-ai-api.onrender.com/api/telemetry/ingest" \
 
 The response contains the stored record ID and authenticated tenant ID. Timestamps must include a timezone offset. Send a stable optional `event_id` for each source event; retries with the same tenant and event ID return the existing record instead of inserting a duplicate.
 
-## 3. Send a sensor batch
+## 4. Send a sensor batch
 
 `POST /api/telemetry/ingest/batch` accepts 1–250 records and writes the batch in one database transaction.
 
@@ -63,7 +63,7 @@ The response contains the stored record ID and authenticated tenant ID. Timestam
 
 A batch is committed as a single transaction. A failed insert returns a service error rather than a partial-success count.
 
-## 4. Query tenant history
+## 5. Query tenant history
 
 ```bash
 curl "https://neurogrid-ai-api.onrender.com/api/telemetry/history?district_id=plant_a&metric=temperature&limit=100" \

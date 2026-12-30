@@ -225,19 +225,22 @@ export default function App() {
     <main className="main-area command-main">
       <header className="command-topbar">
         <button className="icon-btn mobile-menu" aria-label={mobileNav ? "Close navigation" : "Open navigation"} aria-expanded={mobileNav} onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button>
-        <div className="command-brand-mini"><span className="pulse-dot"/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div>
+        <div className="command-brand-mini"><MapPinned size={16}/> <b>Alpha II, Greater Noida</b> <ChevronDown size={13}/></div>
         <div className="command-top-metrics">
           <div className="top-metric"><span className="top-metric-icon"><Building2/></span><div><b>{String(districts.length).padStart(2,"0")}</b><small>Demo districts <em>Sample</em></small></div></div>
           <div className="top-metric"><span className="top-metric-icon"><Car/></span><div><b>{format(apiSummary?.mobility_index ?? 68)}%</b><small>Traffic flow <em>▲ 3.5%</em></small></div></div>
           <div className="top-metric"><span className="top-metric-icon"><Leaf/></span><div><b>{Math.max(0,100-(apiSummary?.air_quality_index ?? 42))}%</b><small>Air quality <em>▲ 0.8%</em></small></div></div>
           <div className="top-metric"><span className="top-metric-icon amber"><Zap/></span><div><b>{format(100-(apiSummary?.energy_demand_mw ?? 8))}%</b><small>Energy efficiency <em>▲ 1.1%</em></small></div></div>
         </div>
-        <div className="weather-pill"><CloudSun/><b>DEMO</b><small>Data mode</small></div>
+        <div className="weather-pill"><Radio/><b>DEMO LIVE</b><small>Illustrative telemetry</small></div>
         <button className="admin-pill" aria-label="Open platform settings" onClick={() => setSection("Settings")}><span className="avatar">NG</span><span><b>Demo user</b><small>Preview workspace</small></span><ChevronDown size={14}/></button>
       </header>
       <div className="command-content">
         {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} apiStatus={apiStatus} storageStatus={storageStatus}/></> :
         <>
+          <nav className="command-view-tabs" aria-label="Command views">
+            {[["Overview","3D City View"],["Mobility","Traffic Control"],["Data Analytics","Analytics"],["Scenario Lab","Simulation"],["AI Forecasts","Reports"]].map(([target,label])=><button key={target} className={section===target?"selected":""} onClick={()=>setSection(target)}>{label}</button>)}
+          </nav>
           <section className="command-hero">
             <div className="command-heading"><div><div className="eyebrow"><span/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div><h1>Smart City Command Center</h1><p>Demonstration telemetry, intelligent insights and planning tools for urban systems.</p></div>
               <div className="period-switch">{["1h","6h","24h","7d"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p}</button>)}</div>
@@ -257,7 +260,7 @@ export default function App() {
             </div><div className="bottom-spark"><svg viewBox="0 0 300 42" preserveAspectRatio="none"><path d="M0 31 Q20 19 38 27 T75 20 T110 24 T148 11 T183 18 T221 8 T260 15 T300 5" fill="none" stroke="#16d8a0" strokeWidth="2.4"/></svg></div></div>
             <div className="command-card forecast-card"><div className="command-card-head"><b>Illustrative outlook (demo)</b><button onClick={()=>setSection("AI Forecasts")}>Show details →</button></div>{[{icon:Car,label:"Traffic congestion",status:"↑ High",tone:"red"},{icon:Leaf,label:"Air quality",status:"↓ Good",tone:"green"},{icon:CloudSun,label:"Heatwave risk",status:"↑ Moderate",tone:"amber"},{icon:Waves,label:"Water stress",status:"↓ Low",tone:"blue"}].map(row=><div className="forecast-line" key={row.label}><row.icon/><span>{row.label}</span><b className={row.tone}>{row.status}</b></div>)}</div>
             <div className="command-card alerts-card"><div className="command-card-head"><b>Demo alerts <i>{alerts.length}</i></b><button onClick={()=>setSection("Alerts")}>View all →</button></div>{alerts.slice(0,5).map(alert=><div className="alert-line" key={alert.time}><i className={alert.level}/><time>{alert.time}</time><span>{alert.text}</span></div>)}</div>
-            <div className="command-card systems-card"><div className="command-card-title">Indicative system profile</div><div className="systems-content"><div className="health-donut"><b>DEMO</b><small>Sample state</small></div><div className="system-list">{["Traffic","Power","Water","Public safety","Environment"].map(label=><span key={label}><CheckCircle2/>{label}<b>✓</b></span>)}</div></div><button className="prediction-banner" onClick={()=>setSection("AI Forecasts")}>✧ Explore illustrative forecasts</button></div>
+            <div className="command-card systems-card"><div className="command-card-head"><b>Quick actions</b><span className="live-indicator"><i/> READY</span></div><div className="quick-action-list"><button onClick={()=>setSection("Scenario Lab")}><Cpu/> Run simulation <span>→</span></button><button onClick={()=>setSection("Data Analytics")}><Activity/> Open analytics <span>→</span></button><button onClick={()=>setSection("City Digital Twin")}><MapPinned/> Inspect 3D map <span>→</span></button><button onClick={()=>setSection("Settings")}><Settings2/> Platform settings <span>→</span></button></div><p className="quick-action-note">Simulation and telemetry use the configured demo environment.</p></div>
           </section>
           <footer className="command-footer"><span>DEMONSTRATION ENVIRONMENT · SYNTHETIC TELEMETRY · NOT A LIVE MUNICIPAL CONTROL SYSTEM</span><span className={apiStatus==="online"?"api-good":"api-demo"}><i/> {apiStatus==="online"?"API CONNECTED":"DEMO DATA"} · NEUROGRID AI</span></footer>
         </>}

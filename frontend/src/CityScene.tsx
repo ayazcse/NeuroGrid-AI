@@ -238,6 +238,22 @@ function CrowdIncident({ active }: { active: boolean }) {
     <mesh position={[0,.69,0]}><sphereGeometry args={[.105,10,8]}/><meshStandardMaterial color="#bd896a"/></mesh>
   </group>)}</group>;
 }
+function WaterloggingOverlay({ active }: { active: boolean }) {
+  const ripple = useRef<THREE.Mesh>(null);
+  useFrame(state => {
+    if (ripple.current) {
+      const s = 1 + (Math.sin(state.clock.elapsedTime * 1.7) + 1) * .07;
+      ripple.current.scale.set(s, 1, s);
+    }
+  });
+  if (!active) return null;
+  return <group position={[10,.035,10]}>
+    <mesh rotation={[-Math.PI/2,0,0]} scale={[2.5,1.25,1]}><circleGeometry args={[1,48]}/><meshStandardMaterial color="#278fc4" transparent opacity={.42} roughness={.18} metalness={.18} depthWrite={false}/></mesh>
+    <mesh position={[-1.15,.012,.45]} rotation={[-Math.PI/2,0,0]} scale={[.85,.55,1]}><circleGeometry args={[1,32]}/><meshBasicMaterial color="#4cc7ec" transparent opacity={.28} depthWrite={false}/></mesh>
+    <mesh ref={ripple} position={[0,.025,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[1.35,1.43,48]}/><meshBasicMaterial color="#8de7ff" transparent opacity={.65}/></mesh>
+    <Html position={[0,1.35,0]} center distanceFactor={15}><div style={{background:"#12364b",border:"1px solid #55c8ef",padding:"4px 7px",borderRadius:5,color:"#fff",font:"700 10px Arial",whiteSpace:"nowrap"}}>WATERLOGGING · FLOOD ZONE</div></Html>
+  </group>;
+}
 function RoadDamageOverlay({ active }: { active: boolean }) {
   if (!active) return null;
   return <group position={[-10,.13,10]}>
@@ -575,7 +591,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <directionalLight position={[18, 28, 12]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
       <Terrain />
-      {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />
+      {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}

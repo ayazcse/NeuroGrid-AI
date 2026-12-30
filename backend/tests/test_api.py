@@ -231,3 +231,25 @@ def test_batch_ingest_rejects_duplicate_event_ids(monkeypatch):
     }
     response = client.post("/api/telemetry/ingest/batch", json={"records": [event, event]}, headers={"X-API-Key": key})
     assert response.status_code == 422
+
+def test_tenant_profile_returns_only_authenticated_tenant_metadata(monkeypatch):
+    import app.main as main
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    monkeypatch.setattr(main, "storage_enabled", lambda: False)
+    response = client.get("/api/tenant/profile", headers={"X-API-Key": key})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["tenant_id"] == "acme"
+    assert payload["storage_configured"] is False
+    assert payload["capabilities"]["max_batch_records"] == 250
+    assert {item["name"] for item in payload["supported_metrics"]} == {
+        "traffic_index", "energy_index", "pollution_index", "temperature",
+        "humidity", "water_pressure", "vibration"
+    }
+
+
+def test_tenant_profile_requires_authentication(monkeypatch):
+    monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
+    response = client.get("/api/tenant/profile")
+    assert response.status_code == 401

@@ -163,9 +163,14 @@ function GreenSpaces() {
   </group>;
 }
 
-function DistrictOverlays({ districts, selectedId, onSelect, heatmap }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; heatmap: boolean }) {
+function DistrictOverlays({ districts, selectedId, onSelect, mode }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; mode: "risk" | "air" | "water" }) {
+  const scoreFor = (d: District) => mode === "air" ? (d.air ?? 0) : mode === "water" ? 100 - (d.water ?? 100) : d.risk * 20;
+  const colorFor = (d: District) => {
+    const score = scoreFor(d);
+    return score >= 70 ? "#e45c51" : score >= 40 ? "#e4ad55" : "#2ec5d7";
+  };
   return <>{districts.map((d) => <group key={d.id}>
-    <mesh position={[d.x, 0.12, d.z]} rotation={[-Math.PI / 2, 0, 0]} onClick={() => onSelect(d.id)}><planeGeometry args={[7.6, 7.6]} /><meshBasicMaterial color={heatmap ? d.risk >= 4 ? "#e45c51" : "#2ec5d7" : d.color} transparent opacity={heatmap ? 0.15 : 0.035} side={THREE.DoubleSide} depthWrite={false} /></mesh>
+    <mesh position={[d.x, 0.12, d.z]} rotation={[-Math.PI / 2, 0, 0]} onClick={() => onSelect(d.id)}><planeGeometry args={[7.6, 7.6]} /><meshBasicMaterial color={colorFor(d)} transparent opacity={mode === "risk" ? 0.15 : 0.20} side={THREE.DoubleSide} depthWrite={false} /></mesh>
     <mesh position={[d.x, 0.14, d.z]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[4.0, 4.08, 64]} /><meshBasicMaterial color={selectedId === d.id ? "#ffd27a" : d.color} transparent opacity={selectedId === d.id ? 0.95 : 0.35} /></mesh>
     <Html position={[d.x, 7.8, d.z]} center distanceFactor={17} style={{ pointerEvents: "none" }}><div className="scene-label">{d.name.toUpperCase()} · {d.risk}/5</div></Html>
   </group>)}</>;
@@ -203,6 +208,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const showRoads = layers?.roads ?? true;
   const showGreen = layers?.green ?? true;
   const showDistricts = (layers?.sensors ?? true) || (layers?.flood ?? false) || (layers?.air ?? false) || heatmap;
+  const overlayMode: "risk" | "air" | "water" = heatmap || (!layers?.air && !layers?.flood) ? "risk" : layers?.air ? "air" : "water";
   const [trafficVisible, setTrafficVisible] = useState(true);
   const [osmVisible, setOsmVisible] = useState(false);
   return <div className="city-canvas">
@@ -226,7 +232,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
-      {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} heatmap={heatmap || Boolean(layers?.flood || layers?.air)} />}
+      {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {trafficVisible && <TrafficFleet />}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />

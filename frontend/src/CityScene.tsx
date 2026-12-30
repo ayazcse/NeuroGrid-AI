@@ -125,11 +125,20 @@ function Terrain() {
       const b = values[y1 * gridSize + x0] * (1 - tx) + values[y1 * gridSize + x1] * tx;
       return ((a * (1 - ty) + b * ty) - base) * 0.04;
     };
+    const colors: number[] = [];
+    const low = new THREE.Color("#102b3a"), middle = new THREE.Color("#245b58"), high = new THREE.Color("#8b9870");
+    const minHeight = values ? Math.min(...values) : -0.16;
+    const maxHeight = values ? Math.max(...values) : 0.32;
     for (let i = 0; i < p.count; i++) {
       const gx = (p.getX(i) + 24) / 48 * 72;
       const gy = (p.getY(i) + 24) / 48 * 72;
-      p.setZ(i, sample(gx, gy));
+      const elevation = sample(gx, gy);
+      p.setZ(i, elevation);
+      const normalized = THREE.MathUtils.clamp((elevation - (values ? 0 : minHeight)) / Math.max(0.001, values ? (maxHeight - minHeight) * 0.04 : maxHeight - minHeight), 0, 1);
+      const color = normalized < 0.65 ? low.clone().lerp(middle, normalized / 0.65) : middle.clone().lerp(high, (normalized - 0.65) / 0.35);
+      colors.push(color.r, color.g, color.b);
     }
+    g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
     return g;
   }, [dem]);

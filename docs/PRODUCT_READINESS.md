@@ -13,6 +13,8 @@ The default hosted experience is a **demonstration environment**. Generated tele
 
 ## What is implemented
 
+- [x] Tenant-scoped automation rules, persisted alert history, ingestion-triggered evaluation and alert acknowledgement in the optional PostgreSQL schema/API.
+
 - [x] Data Analytics workspace with descriptive statistics, variability, P95 and trend summaries across labelled synthetic telemetry.
 - [x] Configurable threshold evaluation workspace with severity-ranked results and CSV sample export.
 

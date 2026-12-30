@@ -32,3 +32,27 @@ def test_simulation():
     })
     assert response.status_code == 200
     assert response.json()["projected_pressure_score"] > 0
+
+def test_robust_anomaly_endpoint_is_bounded_and_explainable():
+    response = client.get("/api/anomalies?points=500")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["method"] == "robust_mad"
+    assert payload["data_mode"] == "synthetic_demo"
+    assert payload["count"] <= 30
+    if payload["findings"]:
+        assert "robust_z_score" in payload["findings"][0]
+
+
+def test_district_risk_score_has_weighted_drivers():
+    response = client.get("/api/risk-score/east")
+    assert response.status_code == 200
+    payload = response.json()
+    assert 0 <= payload["risk_score"] <= 100
+    assert payload["risk_band"] in {"low", "moderate", "high", "critical"}
+    assert payload["top_pressure_drivers"][0]["weighted_contribution"] >= payload["top_pressure_drivers"][-1]["weighted_contribution"]
+
+
+def test_unknown_district_risk_returns_404():
+    response = client.get("/api/risk-score/unknown")
+    assert response.status_code == 404

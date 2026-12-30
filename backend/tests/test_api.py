@@ -272,3 +272,39 @@ def test_telemetry_rejects_non_finite_sensor_values(monkeypatch):
             "value": invalid_value
         }, headers={"X-API-Key": key})
         assert response.status_code == 422
+
+
+def test_cors_preflight_allows_dashboard_and_required_api_headers():
+    response = client.options(
+        "/api/telemetry/ingest",
+        headers={
+            "Origin": "https://neurogrid-ai.onrender.com",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-api-key",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://neurogrid-ai.onrender.com"
+    assert "POST" in response.headers["access-control-allow-methods"]
+    assert "x-api-key" in response.headers["access-control-allow-headers"].lower()
+
+
+def test_cors_preflight_rejects_unlisted_origins():
+    response = client.options(
+        "/api/telemetry/ingest",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_security_headers_are_applied_to_api_responses():
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "geolocation=()" in response.headers["permissions-policy"]

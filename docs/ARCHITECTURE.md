@@ -16,6 +16,9 @@ flowchart LR
     API --> SIM[Scenario calculator]
     API --> AUTH[Tenant API-key resolver]
     AUTH --> PG[(Optional PostgreSQL)]
+    AUTH --> RULES[Persistent tenant rule engine]
+    RULES --> PG
+    RULES --> EVENTS[Alert history + acknowledgement]
     DEV[Customer IoT / gateway] -->|HTTPS + X-API-Key| API
     UI -->|Public read-only demo requests| API
 ```
@@ -41,6 +44,12 @@ flowchart LR
 | `POST /api/simulate` | What-if scenario calculation | Synthetic demo |
 | `GET /api/forecast/{metric}` | Random Forest forecast and holdout evaluation | Synthetic demo training data |
 | `GET /api/model/health` | Per-metric evaluation metadata | Synthetic demo training data |
+| `GET /api/analytics/insights` | Descriptive statistics and linear trend | Synthetic demo |
+| `GET /api/analytics/export.csv` | Bounded demonstration telemetry CSV export | Synthetic demo |
+| `POST /api/automation/evaluate` | Stateless rule evaluation preview | Caller-supplied observations |
+| `GET/POST /api/automation/rules` | List and upsert tenant rules | Tenant API key + PostgreSQL required |
+| `GET /api/automation/alerts` | Tenant alert history | Tenant API key + PostgreSQL required |
+| `POST /api/automation/alerts/{alert_id}/acknowledge` | Acknowledge a tenant alert | Tenant API key + PostgreSQL required |
 | `GET /api/storage/status` | Database configuration / connectivity | Public status only |
 | `GET /api/tenant/profile` | Tenant integration capabilities | Tenant API key required |
 | `POST /api/telemetry/ingest` | Persist a sensor measurement | Tenant API key + PostgreSQL required |
@@ -57,6 +66,8 @@ The forecasting pipeline uses a chronological holdout split and reports MAE, RMS
 - Optional source `event_id` values provide idempotent retries. A partial unique index is scoped to tenant ID.
 - Batch inputs are bounded (1–250), timestamps require timezone information, event IDs must be unique within a batch, and the multi-row insert is committed in one database transaction.
 - If `DATABASE_URL` is absent, telemetry persistence endpoints return a service-unavailable response rather than silently presenting generated demo data as stored records.
+- Persistent automation rules and alert history are stored with tenant IDs. Ingestion checks only that tenant's enabled rules for the matching metric; alert rows are idempotent per tenant + telemetry record + rule.
+- Rule listing, upsert and alert acknowledgement all require the same tenant API-key trust boundary. No tenant ID is accepted from the client.
 
 ## Deployment topology
 

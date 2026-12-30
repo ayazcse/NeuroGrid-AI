@@ -147,7 +147,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [osmVisible, setOsmVisible] = useState(false);
   return <div className="city-canvas">
     <div className="twin-controls">
-      <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(v => !v)}>◈ Risk heatmap</button>
+      <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
       <span className="twin-quality">3D URBAN MODEL · 144 BUILDINGS · ROAD NETWORK</span>

@@ -89,30 +89,40 @@ def test_unknown_district_simulation_returns_404():
 
 
 
-def test_telemetry_ingest_rejects_unknown_district(monkeypatch):
-    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
+def test_telemetry_ingest_accepts_customer_site_id(monkeypatch):
+    import app.main as main
+    monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
+    monkeypatch.setattr(main, "storage_enabled", lambda: True)
+    monkeypatch.setattr(main, "insert_telemetry", lambda **kwargs: 41)
     response = client.post("/api/telemetry/ingest", json={
-        "district_id": "unknown",
+        "district_id": "warehouse_7",
         "metric": "temperature",
         "value": 27.5
-    }, headers={"X-API-Key": "test-secret"})
-    assert response.status_code == 404
+    }, headers={"X-API-Key": "test-secret-012345678901234567890123456789"})
+    assert response.status_code == 201
+    assert response.json()["tenant_id"] == "acme"
 
 
-def test_telemetry_ingest_rejects_unknown_metric(monkeypatch):
-    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
+def test_telemetry_ingest_rejects_invalid_metric(monkeypatch):
+    monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
     response = client.post("/api/telemetry/ingest", json={
         "district_id": "central",
         "metric": "imaginary_metric",
         "value": 27.5
-    }, headers={"X-API-Key": "test-secret"})
+    }, headers={"X-API-Key": "test-secret-012345678901234567890123456789"})
     assert response.status_code == 422
 
 
-def test_telemetry_history_rejects_unknown_district(monkeypatch):
-    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
-    response = client.get("/api/telemetry/history?district_id=unknown", headers={"X-API-Key": "test-secret"})
-    assert response.status_code == 404
+def test_telemetry_history_is_tenant_scoped(monkeypatch):
+    import app.main as main
+    monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
+    monkeypatch.setattr(main, "storage_enabled", lambda: True)
+    captured = {}
+    monkeypatch.setattr(main, "read_telemetry", lambda **kwargs: captured.update(kwargs) or [])
+    response = client.get("/api/telemetry/history?district_id=warehouse_7", headers={"X-API-Key": "test-secret-012345678901234567890123456789"})
+    assert response.status_code == 200
+    assert captured["tenant_id"] == "acme"
+    assert captured["district_id"] == "warehouse_7"
 
 
 def test_customer_telemetry_requires_configured_ingest_key(monkeypatch):
@@ -124,8 +134,8 @@ def test_customer_telemetry_requires_configured_ingest_key(monkeypatch):
 
 
 def test_customer_telemetry_rejects_invalid_ingest_key(monkeypatch):
-    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
-    response = client.get("/api/telemetry/history", headers={"X-API-Key": "wrong"})
+    monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
+    response = client.get("/api/telemetry/history", headers={"X-API-Key": "wrong-invalid-key"})
     assert response.status_code == 401
 
 

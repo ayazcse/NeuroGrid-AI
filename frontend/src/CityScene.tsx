@@ -33,25 +33,6 @@ function RoadNetwork() {
   </group>))}
   </group>;
 }
-  const roads = [-20, -10, 0, 10, 20];
-  return <group>
-    {roads.map((p) => <group key={p}>
-      <mesh position={[0, 0.025, p]} material={roadMaterial} receiveShadow><boxGeometry args={[48, 0.08, 1.75]} /></mesh>
-      <mesh position={[p, 0.027, 0]} material={roadMaterial} receiveShadow><boxGeometry args={[1.75, 0.08, 48]} /></mesh>
-      <mesh position={[0, 0.072, p - 0.91]} material={sidewalkMaterial}><boxGeometry args={[48, 0.035, 0.13]} /></mesh>
-      <mesh position={[0, 0.072, p + 0.91]} material={sidewalkMaterial}><boxGeometry args={[48, 0.035, 0.13]} /></mesh>
-      <mesh position={[p - 0.91, 0.072, 0]} material={sidewalkMaterial}><boxGeometry args={[0.13, 0.035, 48]} /></mesh>
-      <mesh position={[p + 0.91, 0.072, 0]} material={sidewalkMaterial}><boxGeometry args={[0.13, 0.035, 48]} /></mesh>
-      {Array.from({ length: 24 }, (_, i) => <mesh key={i} position={[-23 + i * 2, 0.078, p]}><boxGeometry args={[0.82, 0.012, 0.035]} /><meshBasicMaterial color="#e7e0c9" /></mesh>)}
-      {Array.from({ length: 24 }, (_, i) => <mesh key={i} position={[p, 0.078, -23 + i * 2]}><boxGeometry args={[0.035, 0.012, 0.82]} /><meshBasicMaterial color="#e7e0c9" /></mesh>)}
-    </group>)}
-    {roads.flatMap((x) => roads.map((z) => <group key={x + ":" + z} position={[x, 0.083, z]}>
-      {Array.from({ length: 5 }, (_, i) => <mesh key={i} position={[-0.68 + i * 0.34, 0, 0]}><boxGeometry args={[0.18, 0.012, 0.055]} /><meshBasicMaterial color="#f4e7c2" /></mesh>)}
-      {Array.from({ length: 5 }, (_, i) => <mesh key={"v" + i} position={[0, 0, -0.68 + i * 0.34]}><boxGeometry args={[0.055, 0.012, 0.18]} /><meshBasicMaterial color="#f4e7c2" /></mesh>)}
-    </group>))}
-  </group>;
-}
-
 function Building({ x, z, h, w, d, seed, selected, onClick }: { x: number; z: number; h: number; w: number; d: number; seed: number; selected: boolean; onClick: () => void }) {
   const style=Math.abs(seed)%6;
   const floors=Math.max(1,Math.floor(h/.62));
@@ -79,22 +60,6 @@ function Building({ x, z, h, w, d, seed, selected, onClick }: { x: number; z: nu
     {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
   </group>;
 }
-  const floors = Math.max(2, Math.floor(h / 0.58));
-  const tone = ["#536c7a", "#3e596b", "#71818a", "#425d70", "#647783"][seed % 5];
-  const windows = useMemo(() => Array.from({ length: Math.min(floors, 12) }, (_, i) => i), [floors]);
-  return <group position={[x, 0.09, z]} onClick={(e) => { e.stopPropagation(); onClick(); }}>
-    <mesh position={[0, h / 2, 0]} castShadow receiveShadow><boxGeometry args={[w, h, d]} /><meshStandardMaterial color={selected ? "#c49a55" : tone} roughness={0.58} metalness={0.12} /></mesh>
-    <mesh position={[0, h + 0.055, 0]} castShadow><boxGeometry args={[w + 0.13, 0.11, d + 0.13]} /><meshStandardMaterial color="#8b9aa0" roughness={0.72} /></mesh>
-    {windows.map((floor) => <group key={floor} position={[0, 0.34 + floor * 0.58, 0]}>
-      {Array.from({ length: Math.max(2, Math.floor(w / 0.38)) }, (_, i) => <mesh key={i} position={[-w / 2 + 0.22 + i * (w - 0.25) / Math.max(1, Math.floor(w / 0.38) - 1), 0, d / 2 + 0.006]}><planeGeometry args={[0.13, 0.22]} /><primitive object={windowMaterial} attach="material" /></mesh>)}
-      {Array.from({ length: Math.max(2, Math.floor(d / 0.38)) }, (_, i) => <mesh key={"s" + i} position={[w / 2 + 0.006, 0, -d / 2 + 0.22 + i * (d - 0.25) / Math.max(1, Math.floor(d / 0.38) - 1)]} rotation={[0, Math.PI / 2, 0]}><planeGeometry args={[0.13, 0.22]} /><primitive object={windowMaterial} attach="material" /></mesh>)}
-    </group>)}
-    <mesh position={[0, h + 0.18, 0]} material={roofMaterial}><boxGeometry args={[w * 0.42, 0.18, d * 0.42]} /></mesh>
-    {seed % 4 === 0 && <mesh position={[w * 0.22, h + 0.24, -d * 0.18]}><boxGeometry args={[0.24, 0.24, 0.24]} /><meshStandardMaterial color="#a8b5b9" /></mesh>}
-    {selected && <mesh position={[0, h + 0.13, 0]}><torusGeometry args={[Math.max(w, d) * 0.72, 0.025, 8, 32]} /><meshBasicMaterial color="#ffd27a" /></mesh>}
-  </group>;
-}
-
 function CityBuildings({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
   const blocks = useMemo(() => {
     const items: { x: number; z: number; h: number; w: number; d: number; seed: number; district: District }[] = [];

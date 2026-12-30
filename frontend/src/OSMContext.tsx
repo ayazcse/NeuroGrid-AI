@@ -5,7 +5,7 @@ import { CITY_CENTER, GEO_SCALE, MAP_RADIUS_METERS } from "./geoConfig";
 
 type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };
 type OSMResponse = { elements: OSMElement[] };
-type OSMFeature = { kind: "building"; geometry: THREE.ExtrudeGeometry; color: string } | { kind: "road"; geometry: THREE.TubeGeometry; color: string };
+type OSMFeature = { kind: "building"; geometry: THREE.ExtrudeGeometry; edges: THREE.EdgesGeometry; color: string } | { kind: "road"; geometry: THREE.TubeGeometry; color: string };
 
 function project(lat: number, lon: number): [number, number] {
   const x = (lon - CITY_CENTER.lon) * 111320 * Math.cos(CITY_CENTER.lat * Math.PI / 180);
@@ -25,10 +25,13 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
       shape.closePath();
       const levels = Number(el.tags["building:levels"] || 3);
       const heightMeters = Math.max(3, Math.min(65, Number.parseFloat(el.tags.height || "") || levels * 3.2));
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: heightMeters * GEO_SCALE, bevelEnabled: false });
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: heightMeters * GEO_SCALE * 2.5, bevelEnabled: false, curveSegments: 2 });
       geometry.rotateX(-Math.PI / 2);
       geometry.computeVertexNormals();
-      return [{ kind: "building" as const, geometry, color: index % 5 === 0 ? "#3c7184" : "#29495c" }];
+      const edges = new THREE.EdgesGeometry(geometry, 28);
+      const buildingType = el.tags.building;
+      const color = buildingType === "commercial" || buildingType === "office" ? "#39758a" : buildingType === "industrial" ? "#526b7a" : index % 4 === 0 ? "#315c70" : "#213e51";
+      return [{ kind: "building" as const, geometry, edges, color }];
     }
     if (el.tags?.highway) {
       const points = coords.map(([x, z]) => new THREE.Vector3(x, 0.09, z));
@@ -41,11 +44,11 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
     return [];
   }), [elements]);
 
-  useEffect(() => () => { features.forEach(feature => feature.geometry.dispose()); }, [features]);
+  useEffect(() => () => { features.forEach(feature => { feature.geometry.dispose(); if (feature.kind === "building") feature.edges.dispose(); }); }, [features]);
 
   return <group>
     {features.map((feature, i) => feature.kind === "building"
-      ? <mesh key={i} geometry={feature.geometry as THREE.ExtrudeGeometry} position={[0, 0.08, 0]} castShadow receiveShadow><meshStandardMaterial color={feature.color} metalness={0.28} roughness={0.46} /></mesh>
+      ? <mesh key={i} geometry={feature.geometry} position={[0, 0.08, 0]} castShadow receiveShadow><meshStandardMaterial color={feature.color} metalness={0.22} roughness={0.52} /><lineSegments geometry={feature.edges} position={[0, 0, 0]}><lineBasicMaterial color="#7eb8c8" transparent opacity={0.38} /></lineSegments></mesh>
       : <mesh key={i} geometry={feature.geometry as THREE.TubeGeometry}><meshStandardMaterial color={feature.color} roughness={0.82} metalness={0.18} /></mesh>)}
   </group>;
 }
@@ -73,7 +76,7 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
       signal: controller.signal
     })
       .then(response => { if (!response.ok) throw new Error("OpenStreetMap service unavailable"); return response.json() as Promise<OSMResponse>; })
-      .then(data => { if (!cancelled) { const bounded = (data.elements || []).slice(0, 1800); setElements(bounded); setStatus(bounded.length ? "loaded" : "empty"); } })
+      .then(data => { if (!cancelled) { const raw = data.elements || []; const buildings = raw.filter(el => Boolean(el.tags?.building)).slice(0, 1200); const roads = raw.filter(el => Boolean(el.tags?.highway)).slice(0, 600); const bounded = [...buildings, ...roads]; setElements(bounded); setStatus(bounded.length ? "loaded" : "empty"); } })
       .catch(() => { if (!cancelled) setStatus("error"); });
     return () => { cancelled = true; window.clearTimeout(timeoutId); controller.abort(); requested.current = false; };
   }, [enabled]);
@@ -82,7 +85,7 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
   return <group>
     {elements.length > 0 && <OSMFeatures elements={elements} />}
     <Html position={[-14, 4.5, -14]} center distanceFactor={12} style={{ pointerEvents: "none" }}>
-      <div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.length} FEATURES · © OSM CONTRIBUTORS` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div>
+      <div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.filter(el => el.tags?.building).length} BUILDINGS · ${elements.filter(el => el.tags?.highway).length} ROADS · © OSM` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div>
     </Html>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
       <ringGeometry args={[MAP_RADIUS_METERS * GEO_SCALE, MAP_RADIUS_METERS * GEO_SCALE + 0.035, 96]} />

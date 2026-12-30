@@ -90,7 +90,7 @@ function BIMPortfolio({ districts, selectedId, onSelect, onInspect }: { district
     const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
     return {...asset, seed: index+401, district};
   }), [districts]);
-  return <>{models.map(asset => <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h*.55} w={asset.w*.55} d={asset.d*.55} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}</>;
+  return <group>{models.map(asset => <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
@@ -786,7 +786,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">IFC4 BIM MASSING · 54 ASSETS · ROADS · GIS</span>
+      <span className="twin-quality">BIM BUILDINGS VISIBLE · 54 ASSETS · SELECT ANY BUILDING</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>

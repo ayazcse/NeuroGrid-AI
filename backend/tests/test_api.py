@@ -103,6 +103,7 @@ def test_telemetry_ingest_accepts_customer_site_id(monkeypatch):
     monkeypatch.setattr(main, "storage_enabled", lambda: True)
     captured = {}
     monkeypatch.setattr(main, "insert_telemetry", lambda **kwargs: captured.update(kwargs) or 41)
+    monkeypatch.setattr(main, "evaluate_stored_rules", lambda **kwargs: [])
     response = client.post("/api/telemetry/ingest", json={
         "district_id": "warehouse_7",
         "event_id": "sensor-event-0001",
@@ -193,6 +194,7 @@ def test_batch_telemetry_ingest_is_tenant_scoped_and_bounded(monkeypatch):
     monkeypatch.setattr(main, "storage_enabled", lambda: True)
     captured = {}
     monkeypatch.setattr(main, "insert_telemetry_batch", lambda **kwargs: captured.update(kwargs) or [51, 52])
+    monkeypatch.setattr(main, "evaluate_stored_rules", lambda **kwargs: [])
     response = client.post("/api/telemetry/ingest/batch", json={"records": [
         {"district_id": "plant_a", "metric": "temperature", "value": 25.4, "observed_at": "2026-12-30T10:00:00Z"},
         {"district_id": "plant_a", "metric": "vibration", "value": 0.12, "unit": "mm/s", "observed_at": "2026-12-30T10:00:01Z"}

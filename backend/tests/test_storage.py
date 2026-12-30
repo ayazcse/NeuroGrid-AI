@@ -252,7 +252,7 @@ def test_automation_alert_list_and_acknowledgement_are_tenant_scoped(monkeypatch
     rows = storage.list_automation_alerts(tenant_id="acme", status="open", limit=25)
     select_sql, select_params = engine.connection.calls[0]
     assert len(rows) == 1
-    assert "WHERE tenant_id = :tenant_id AND status = :status" in select_sql
+    assert "WHERE tenant_id = :tenant_id AND status = :status" in " ".join(select_sql.split())
     assert select_params == {"tenant_id": "acme", "limit": 25, "status": "open"}
     updated = storage.acknowledge_automation_alert(tenant_id="acme", alert_id=901)
     update_sql, update_params = engine.connection.calls[1]

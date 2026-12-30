@@ -6,14 +6,11 @@ import * as THREE from "three";
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 
 const roadMat = new THREE.MeshStandardMaterial({ color: "#172b38", roughness: 0.92 });
-const laneMat = new THREE.MeshBasicMaterial({ color: "#8ba9ad", transparent: true, opacity: 0.48 });
-const glassMat = new THREE.MeshPhysicalMaterial({ color: "#183e52", metalness: 0.55, roughness: 0.22, clearcoat: 0.8 });
-const windowMat = new THREE.MeshBasicMaterial({ color: "#75d9ed", transparent: true, opacity: 0.72 });
 
 function Road({ x, z, length, horizontal = true, width = 1.15 }: { x: number; z: number; length: number; horizontal?: boolean; width?: number }) {
   return <group position={[x, 0.025, z]} rotation={[0, horizontal ? 0 : Math.PI / 2, 0]}>
     <mesh material={roadMat} receiveShadow><boxGeometry args={[length, 0.055, width]} /></mesh>
-    <mesh position={[0, 0.031, 0]}><boxGeometry args={[length, 0.012, 0.025]} /><primitive object={laneMat} attach="material" /></mesh>
+    <mesh position={[0, 0.031, 0]}><boxGeometry args={[length, 0.012, 0.025]} /><meshBasicMaterial color="#8ba9ad" transparent opacity={0.48} /></mesh>
     {Array.from({ length: Math.floor(length / 1.5) }, (_, i) => <mesh key={i} position={[-length / 2 + 0.65 + i * 1.5, 0.036, width * 0.31]}><boxGeometry args={[0.55, 0.012, 0.025]} /><meshBasicMaterial color="#d7c991" /></mesh>)}
     {Array.from({ length: Math.floor(length / 1.5) }, (_, i) => <mesh key={i} position={[-length / 2 + 0.65 + i * 1.5, 0.036, -width * 0.31]}><boxGeometry args={[0.55, 0.012, 0.025]} /><meshBasicMaterial color="#d7c991" /></mesh>)}
   </group>;
@@ -32,7 +29,7 @@ function Building({ x, z, h, w, d, selected, onClick, seed }: { x: number; z: nu
       <meshPhysicalMaterial color={selected ? "#277d91" : seed % 3 === 0 ? "#29495a" : "#203c4d"} metalness={0.45} roughness={0.3} clearcoat={0.65} />
     </mesh>
     <mesh position={[0, h + 0.035, 0]} castShadow><boxGeometry args={[w + 0.12, 0.08, d + 0.12]} /><meshStandardMaterial color="#426579" metalness={0.5} roughness={0.35} /></mesh>
-    {windows.map((win, i) => <mesh key={i} position={[win.side === 0 ? w / 2 + 0.006 : -w / 2 - 0.006, win.y, 0]}><planeGeometry args={[d * 0.67, 0.19]} /><primitive object={win.lit ? windowMat : glassMat} attach="material" /></mesh>)}
+    {windows.map((win, i) => <mesh key={i} position={[win.side === 0 ? w / 2 + 0.006 : -w / 2 - 0.006, win.y, 0]}><planeGeometry args={[d * 0.67, 0.19]} /><meshBasicMaterial color={win.lit ? "#75d9ed" : "#183e52"} transparent opacity={win.lit ? 0.72 : 0.38} /></mesh>)}
     <mesh position={[0, h + 0.2, 0]}><cylinderGeometry args={[0.025, 0.025, 0.3, 8]} /><meshBasicMaterial color={selected ? "#f2c56c" : "#45cce0"} /></mesh>
     {selected && <mesh position={[0, h + 0.08, 0]}><torusGeometry args={[Math.max(w, d) * 0.7, 0.025, 8, 32]} /><meshBasicMaterial color="#f2c56c" /></mesh>}
   </group>;
@@ -124,7 +121,6 @@ function CityAssets() {
 }
 
 export default function CityScene({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
-  const [heatmap, setHeatmap] = useMemo(() => [false, () => {}] as const, []);
   return <div className="city-canvas">
     <Canvas camera={{ position: [20, 22, 23], fov: 39 }} shadows dpr={[1, 1.7]} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <color attach="background" args={["#06111d"]} />
@@ -147,7 +143,7 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
       <Road x={-8} z={0} length={38} horizontal={false} />
       <Road x={8} z={0} length={38} horizontal={false} />
       <CityAssets />
-      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} />)}
+      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={false} />)}
       <TrafficFleet />
       <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.08}>
         <mesh position={[0, 0.55, 0]}><torusGeometry args={[0.7, 0.025, 8, 64]} /><meshBasicMaterial color="#48d8e8" /></mesh>

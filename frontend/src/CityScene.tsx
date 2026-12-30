@@ -178,7 +178,11 @@ function CityAssets() {
 }
 
 export default function CityScene({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
+  const [heatmap, setHeatmap] = useState(false);
+  const [trafficVisible, setTrafficVisible] = useState(true);
+  const [osmVisible, setOsmVisible] = useState(false);
   return <div className="city-canvas">
+    <div className="twin-controls"><button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(v => !v)}>◈ Risk heatmap</button><button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button><button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>⌖ OSM GIS</button><span className="twin-quality">{osmVisible ? "OPENSTREETMAP · GIS LAYER" : "3D SPATIAL ENGINE · INTERACTIVE"}</span></div>
     <Canvas camera={{ position: [20, 22, 23], fov: 39 }} shadows dpr={[1, 1.7]} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <color attach="background" args={["#06111d"]} />
       <fog attach="fog" args={["#06111d", 32, 66]} />

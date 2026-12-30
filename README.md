@@ -14,7 +14,7 @@ NeuroGrid AI is an interactive, data-driven smart-city digital twin prototype. I
 
 ## Advanced 3D / GIS layer
 - Procedural elevated terrain mesh, detailed building facades, street furniture, trees, water feature, bridge, lighting, and animated traffic.
-- Toggleable OpenStreetMap context layer: fetches building footprints and selected road classes for an approximately 850 m sample area centred on New Delhi (28.6139, 77.2090).
+- Toggleable OpenStreetMap context layer: fetches building footprints and selected road classes for an approximately 850 m sample area around the configured sample centre (default: New Delhi). District air-quality and water-stress overlays use illustrative district reference values, not live sensor readings.
 - OSM building heights use `height` / `building:levels` tags when present, with a documented visual fallback.
 - Geographic coordinates are projected into the local 3D scene for visualization.
 - OSM is an external community data source and requires network access. The scene falls back to its synthetic demo city if the service is unavailable.

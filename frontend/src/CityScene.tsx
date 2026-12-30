@@ -101,7 +101,7 @@ function District({ district, selected, onSelect, heatmap }: { district: Distric
   </group>;
 }
 
-function CityAssets() {
+function Terrain() {\n  const geometry = useMemo(() => {\n    const g = new THREE.PlaneGeometry(48, 48, 72, 72);\n    const p = g.attributes.position as THREE.BufferAttribute;\n    for (let i = 0; i < p.count; i++) {\n      const x = p.getX(i), y = p.getY(i);\n      const ridge = Math.sin(x * 0.18) * Math.cos(y * 0.14) * 0.16;\n      const basin = Math.exp(-((x + 9) ** 2 + (y - 7) ** 2) / 100) * 0.32;\n      p.setZ(i, ridge + basin);\n    }\n    g.computeVertexNormals();\n    return g;\n  }, []);\n  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.11, 0]} receiveShadow><meshStandardMaterial color="#0b1b27" roughness={0.96} metalness={0.04} /></mesh>;\n}\n\nfunction CityAssets() {
   const trees = useMemo(() => Array.from({ length: 34 }, (_, i) => ({
     x: ((i * 7) % 30) - 15,
     z: ((i * 11) % 30) - 15
@@ -132,7 +132,7 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
       <pointLight position={[-13, 8, -13]} intensity={65} color="#18bde0" distance={34} />
       <pointLight position={[13, 6, 12]} intensity={42} color="#e0a85c" distance={25} />
       <Stars radius={85} depth={35} count={900} factor={3} saturation={0.15} fade speed={0.25} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow><planeGeometry args={[48, 48]} /><meshStandardMaterial color="#0b1b27" roughness={0.95} /></mesh>
+      <Terrain />
       {Array.from({ length: 19 }, (_, i) => <group key={i}>
         <mesh position={[-18 + i * 2, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[0.025, 42]} /><meshBasicMaterial color="#1b4654" transparent opacity={0.3} /></mesh>
         <mesh position={[0, 0.007, -18 + i * 2]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[42, 0.025]} /><meshBasicMaterial color="#1b4654" transparent opacity={0.3} /></mesh>

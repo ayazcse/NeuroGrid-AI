@@ -5,7 +5,7 @@ import { CITY_CENTER, GEO_SCALE, MAP_RADIUS_METERS } from "./geoConfig";
 
 type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };
 type OSMResponse = { elements: OSMElement[] };
-type OSMFeature = { kind: "building"; geometry: THREE.ExtrudeGeometry; edges: THREE.EdgesGeometry; color: string } | { kind: "road"; geometry: THREE.TubeGeometry; color: string };
+type OSMFeature = { kind: "building"; geometry: THREE.ExtrudeGeometry; edges: THREE.EdgesGeometry; color: string } | { kind: "road"; geometry: THREE.BufferGeometry; color: string };
 
 function project(lat: number, lon: number): [number, number] {
   const x = (lon - CITY_CENTER.lon) * 111320 * Math.cos(CITY_CENTER.lat * Math.PI / 180);
@@ -34,12 +34,29 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
       return [{ kind: "building" as const, geometry, edges, color }];
     }
     if (el.tags?.highway) {
-      const points = coords.map(([x, z]) => new THREE.Vector3(x, 0.09, z));
-      const curve = new THREE.CatmullRomCurve3(points);
+      const points = coords.map(([x, z]) => new THREE.Vector3(x, 0.105, z));
       const highway = el.tags.highway;
-      const radius = ["motorway", "trunk"].includes(highway) ? 0.13 : ["primary", "secondary"].includes(highway) ? 0.085 : 0.045;
-      const geometry = new THREE.TubeGeometry(curve, Math.max(8, points.length * 4), radius, 5, false);
-      return [{ kind: "road" as const, geometry, color: ["motorway", "trunk", "primary"].includes(highway) ? "#e2ba76" : "#6a8998" }];
+      const width = ["motorway", "trunk"].includes(highway) ? 0.34 : ["primary", "secondary"].includes(highway) ? 0.25 : ["tertiary"].includes(highway) ? 0.17 : 0.11;
+      const vertices: number[] = [];
+      const indices: number[] = [];
+      for (let i = 0; i < points.length; i++) {
+        const before = points[Math.max(0, i - 1)];
+        const after = points[Math.min(points.length - 1, i + 1)];
+        const direction = after.clone().sub(before).normalize();
+        const side = new THREE.Vector3(-direction.z, 0, direction.x).multiplyScalar(width / 2);
+        const left = points[i].clone().add(side);
+        const right = points[i].clone().sub(side);
+        vertices.push(left.x, left.y, left.z, right.x, right.y, right.z);
+        if (i < points.length - 1) {
+          const n = i * 2;
+          indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      return [{ kind: "road" as const, geometry, color: ["motorway", "trunk", "primary"].includes(highway) ? "#8eafbd" : "#536f7d" }];
     }
     return [];
   }), [elements]);
@@ -49,7 +66,7 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
   return <group>
     {features.map((feature, i) => feature.kind === "building"
       ? <mesh key={i} geometry={feature.geometry} position={[0, 0.08, 0]} castShadow receiveShadow><meshStandardMaterial color={feature.color} metalness={0.22} roughness={0.52} /><lineSegments geometry={feature.edges} position={[0, 0, 0]}><lineBasicMaterial color="#7eb8c8" transparent opacity={0.38} /></lineSegments></mesh>
-      : <mesh key={i} geometry={feature.geometry as THREE.TubeGeometry}><meshStandardMaterial color={feature.color} roughness={0.82} metalness={0.18} /></mesh>)}
+      : <mesh key={i} geometry={feature.geometry}><meshStandardMaterial color={feature.color} roughness={0.82} metalness={0.18} /></mesh>)}
   </group>;
 }
 

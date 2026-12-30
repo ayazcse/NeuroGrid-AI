@@ -85,6 +85,50 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
   return <>{blocks.map((b) => <Building key={b.seed} {...b} selected={selectedId === b.district.id} onClick={() => onSelect(b.district.id)} />)}</>;
 }
 
+type EmergencyMode = "off" | "fire" | "flood" | "evacuation";
+
+function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
+  const pulse = useRef<THREE.Mesh>(null);
+  useFrame(state => {
+    if (pulse.current) {
+      const scale = 1 + Math.sin(state.clock.elapsedTime * 3.2) * .12;
+      pulse.current.scale.setScalar(scale);
+    }
+  });
+  if (mode === "off") return null;
+  const incident: [number, number, number] = mode === "fire" ? [0, .2, 0] : [10, .2, 10];
+  const routePoints: [number, number, number][] = mode === "fire"
+    ? [[0,.18,0],[-5,.18,0],[-10,.18,-5],[-15,.18,-10],[-16,.18,-16]]
+    : [[10,.18,10],[10,.18,5],[5,.18,0],[0,.18,-5],[-5,.18,-10],[-16,.18,-16]];
+  return <group>
+    <mesh ref={pulse} position={incident} rotation={[-Math.PI/2,0,0]}>
+      <ringGeometry args={[1.05,1.28,48]}/>
+      <meshBasicMaterial color={mode === "flood" ? "#39b9e8" : "#ff624f"} transparent opacity={.9}/>
+    </mesh>
+    <mesh position={incident}>
+      <cylinderGeometry args={[.52,.52,.08,32]}/>
+      <meshBasicMaterial color={mode === "flood" ? "#238fc0" : "#d94e42"} transparent opacity={.7}/>
+    </mesh>
+    <Html position={[incident[0],1.45,incident[2]]} center distanceFactor={16}>
+      <div style={{background:"#172631",border:"1px solid #ff806c",borderRadius:6,padding:"5px 8px",color:"#fff",font:"700 10px Arial",whiteSpace:"nowrap",letterSpacing:".5px"}}>{mode === "fire" ? "FIRE INCIDENT · SIMULATED" : mode === "flood" ? "WATERLOGGING · SIMULATED" : "EVACUATION ACTIVE"}</div>
+    </Html>
+    {routePoints.slice(0,-1).map((p,i)=>{
+      const q=routePoints[i+1], dx=q[0]-p[0], dz=q[2]-p[2], length=Math.hypot(dx,dz);
+      return <mesh key={i} position={[(p[0]+q[0])/2,.23,(p[2]+q[2])/2]} rotation={[0,-Math.atan2(dz,dx),0]}>
+        <boxGeometry args={[length,.055,.13]}/>
+        <meshBasicMaterial color="#51e0b0"/>
+      </mesh>;
+    })}
+    <mesh position={[-16,.2,-16]} rotation={[-Math.PI/2,0,0]}>
+      <ringGeometry args={[1.05,1.35,40]}/>
+      <meshBasicMaterial color="#51e0b0"/>
+    </mesh>
+    <Html position={[-16,1.25,-16]} center distanceFactor={17}>
+      <div style={{background:"#12352f",border:"1px solid #51e0b0",borderRadius:6,padding:"5px 8px",color:"#caffea",font:"700 10px Arial",whiteSpace:"nowrap"}}>SAFE ASSEMBLY ZONE</div>
+    </Html>
+  </group>;
+}
+
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
 function Vehicle({ route, offset, speed, color, mode, density }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number }) {
@@ -441,7 +485,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
   const [trafficVisible, setTrafficVisible] = useState(true);
   const [trafficMode, setTrafficMode] = useState<TrafficMode>("adaptive");
-  const [trafficDensity, setTrafficDensity] = useState(0.55);
+  const [trafficDensity, setTrafficDensity] = useState(0.55);\n  const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
   const [osmVisible, setOsmVisible] = useState(false);
   const [asset, setAsset] = useState<CityAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -451,7 +495,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   return <div ref={shellRef} className="city-canvas city-scene-shell">
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
-      <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
+      <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>\n      <button className={emergencyMode !== "off" ? "twin-control active" : "twin-control"} onClick={() => setEmergencyMode(m => m === "off" ? "fire" : m === "fire" ? "flood" : m === "flood" ? "evacuation" : "off")}>⚠ Response: {emergencyMode === "off" ? "OFF" : emergencyMode.toUpperCase()}</button>
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
@@ -474,7 +518,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} /><TrafficFleet mode={trafficMode} density={trafficDensity} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} /><TrafficFleet mode={trafficMode} density={trafficDensity} /></>}\n      <EmergencyOverlay mode={emergencyMode} />
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}

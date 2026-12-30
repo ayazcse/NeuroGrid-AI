@@ -76,7 +76,7 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
   return <group>
     {elements.length > 0 && <OSMFeatures elements={elements} />}
     <Html position={[-14, 4.5, -14]} center distanceFactor={12} style={{ pointerEvents: "none" }}>
-      <div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.length} FEATURES` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div>
+      <div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.length} FEATURES · © OSM CONTRIBUTORS` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div>
     </Html>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
       <ringGeometry args={[MAP_RADIUS_METERS * GEO_SCALE, MAP_RADIUS_METERS * GEO_SCALE + 0.035, 96]} />

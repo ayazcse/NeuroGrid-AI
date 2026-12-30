@@ -454,7 +454,7 @@ def test_alert_acknowledgement_is_tenant_scoped(monkeypatch):
 
 
 def test_uploaded_csv_returns_data_quality_and_numeric_analysis():
-    csv_text = "district,traffic,energy\nCentral,40,60\nNorth,50,70\nEast,100,80\nEast,100,80\n"
+    csv_text = "district,traffic,energy\nCentral,10,60\nCentral,10,60\nNorth,11,62\nSouth,12,64\nWest,13,66\nEast,100,90\n"
     response = client.post(
         "/api/analytics/analyze-csv",
         content=csv_text.encode("utf-8"),
@@ -462,12 +462,12 @@ def test_uploaded_csv_returns_data_quality_and_numeric_analysis():
     )
     assert response.status_code == 200
     payload = response.json()
-    assert payload["file_analysis"]["row_count"] == 4
+    assert payload["file_analysis"]["row_count"] == 6
     assert payload["file_analysis"]["column_count"] == 3
     assert payload["file_analysis"]["duplicate_row_count"] == 1
     assert payload["file_analysis"]["data_mode"] == "user_uploaded_csv"
     traffic = next(column for column in payload["columns"] if column["name"] == "traffic")
-    assert traffic["statistics"]["mean"] == 72.5
+    assert traffic["statistics"]["mean"] == 26.0
     assert traffic["statistics"]["outlier_count_iqr"] >= 1
     assert payload["pearson_correlation"]["traffic"]["energy"] > 0
     assert payload["privacy"]["stored"] is False

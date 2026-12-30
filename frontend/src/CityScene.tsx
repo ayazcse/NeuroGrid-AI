@@ -772,7 +772,8 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   }, []);
   const emergencyRoute = useMemo(() => findSafeRoute(emergencyMode, predictedTraffic ?? 50), [emergencyMode, predictedTraffic]);
   const [osmVisible, setOsmVisible] = useState(false);
-  const [asset, setAsset] = useState<CityAsset | null>(null);\n  const [selectedBimAsset, setSelectedBimAsset] = useState<BIMAsset | null>(null);
+  const [asset, setAsset] = useState<CityAsset | null>(null);
+  const [selectedBimAsset, setSelectedBimAsset] = useState<BIMAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);

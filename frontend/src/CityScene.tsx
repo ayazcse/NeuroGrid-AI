@@ -663,7 +663,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [trafficMode, setTrafficMode] = useState<TrafficMode>("adaptive");
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
-  const emergencyPriority = emergencyMode === "evacuation" || emergencyMode === "fire" || emergencyMode === "flood";
+  const emergencyPriority = emergencyMode !== "off";
   const emergencyRoute = useMemo(() => findSafeRoute(emergencyMode), [emergencyMode]);
   const [osmVisible, setOsmVisible] = useState(false);
   const [asset, setAsset] = useState<CityAsset | null>(null);

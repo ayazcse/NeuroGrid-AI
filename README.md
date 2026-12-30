@@ -2,6 +2,10 @@
 
 NeuroGrid AI is an interactive, data-driven smart-city digital twin prototype. It combines a procedural 3D city, operational telemetry, geospatial-style zone analytics, scenario simulation, and explainable forecasting workflows.
 
+**Live demo:** [neurogrid-ai.onrender.com](https://neurogrid-ai.onrender.com) · **API docs:** [neurogrid-ai-api.onrender.com/docs](https://neurogrid-ai-api.onrender.com/docs) · **Source:** [GitHub repository](https://github.com/ayazcse/NeuroGrid-AI)
+
+The hosted experience is a demonstration environment; telemetry and model training are synthetic unless a dedicated customer integration is configured.
+
 ## Current capabilities
 - Interactive 3D city scene with selectable districts and infrastructure markers.
 - City operations overview for mobility, air quality, energy, and water.
@@ -38,6 +42,7 @@ Supported metrics: traffic, energy, pollution, temperature, humidity, water pres
 Demo telemetry and stored customer telemetry remain separate. The current Render service has no NeuroGrid-owned database attached, so persistence stays disabled until an owner provisions a dedicated managed PostgreSQL database and sets `DATABASE_URL`. Do not reuse another application’s database. Before a commercial launch, add per-customer key rotation/revocation, rate limiting, retention/export/deletion workflows, audit logging, backups, and privacy terms.
 
 ## Product and integration guides
+- [System architecture](docs/ARCHITECTURE.md) — components, API contracts, tenant trust boundaries and deployment topology.
 - [Device integration](docs/DEVICE_INTEGRATION.md) — API keys, single / batch ingestion, history queries and metric contract.
 - [Product readiness](docs/PRODUCT_READINESS.md) — implemented scope, pilot requirements and commercial launch gates.
 

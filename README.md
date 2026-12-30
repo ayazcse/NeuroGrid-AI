@@ -24,12 +24,16 @@ NeuroGrid AI is an interactive, data-driven smart-city digital twin prototype. I
 Map geometry is queried from the OpenStreetMap Overpass API. © OpenStreetMap contributors, licensed under the Open Database License (ODbL). See https://www.openstreetmap.org/copyright and https://opendatacommons.org/licenses/odbl/.
 \n## Durable telemetry storage
 
-PostgreSQL persistence is optional and is enabled by setting `DATABASE_URL` on the API service. The backend normalizes Render's `postgres://` URL format, creates the telemetry table and index on first use, and exposes:
+PostgreSQL persistence is optional and is enabled by setting `DATABASE_URL` on the API service. The backend normalizes Render PostgreSQL URL formats and applies an idempotent telemetry schema upgrade on first use. Endpoints:
 - `GET /api/storage/status` — reports whether PostgreSQL is configured and reachable.
-- `POST /api/telemetry/ingest` — validates and stores a district measurement.
-- `GET /api/telemetry/history` — queries persisted records by district and metric.
+- `POST /api/telemetry/ingest` — validates and stores one customer measurement.
+- `GET /api/telemetry/history` — reads only the authenticated tenant's persisted records.
 
-Supported metrics include traffic, energy, pollution, temperature, humidity, water pressure, and vibration. Requests are bounded and district IDs are validated. Set a high-entropy `API_INGEST_KEY` secret on the API service before enabling ingestion or history access. Send it in the `X-API-Key` header; without the configured key, telemetry writes are disabled and history reads are rejected. The synthetic demo endpoints remain separate from persisted history; the platform never silently mixes generated data with customer records. Configure a managed PostgreSQL instance and attach its private connection string as `DATABASE_URL` before enabling durable storage. Add authentication, tenant isolation, rate limiting, retention policies, and customer-specific authorization before accepting untrusted public ingestion traffic.
+Supported metrics: traffic, energy, pollution, temperature, humidity, water pressure, and vibration. Customer site/district IDs are tenant-defined identifiers, not restricted to the built-in demo districts.
+
+**Multi-tenant authentication:** configure `TENANT_API_KEYS` as a JSON object mapping each high-entropy API key (at least 32 characters) to a tenant identifier, for example `{"replace-with-a-unique-32+-character-secret":"tenant-acme"}`. Send the key using the `X-API-Key` header. The API resolves the tenant from the credential and applies tenant filtering to every history query and insert. `API_INGEST_KEY` is retained only as a backward-compatible single-tenant mode; do not use it for multi-customer deployments. Never commit real secrets.
+
+Demo telemetry and stored customer telemetry remain separate. The current Render service has no NeuroGrid-owned database attached, so persistence stays disabled until an owner provisions a dedicated managed PostgreSQL database and sets `DATABASE_URL`. Do not reuse another application’s database. Before a commercial launch, add per-customer key rotation/revocation, rate limiting, retention/export/deletion workflows, audit logging, backups, and privacy terms.
 
 ## Architecture
 - `frontend/`: React + TypeScript + Vite + Three.js / React Three Fiber.

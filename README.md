@@ -98,3 +98,9 @@ The frontend includes a **Data Analytics** workspace with selected-district sign
 - `POST /api/automation/alerts/{alert_id}/acknowledge` — acknowledge an open alert for the authenticated tenant.
 - Customer telemetry ingestion evaluates that tenant's enabled rules and stores matching alerts. Include stable `event_id` values to make retry behavior idempotent.
 - These endpoints require `DATABASE_URL` and `TENANT_API_KEYS`; the free public demo has no dedicated database configured. No email/SMS/webhook notification is sent by this release.
+
+
+## Analyze your own CSV
+- The Data Analytics workspace accepts a UTF-8 CSV up to 2 MB and 20,000 rows for an in-memory analysis preview.
+- It reports column types, missing values, duplicates, numeric descriptive statistics, IQR outliers, row-order trend direction and Pearson correlations.
+- Uploaded data is processed for the request and is not saved by the API. This is an analyst portfolio/demo tool, not a durable data warehouse or scheduled ETL service.

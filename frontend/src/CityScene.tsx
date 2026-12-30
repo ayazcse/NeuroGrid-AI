@@ -81,16 +81,42 @@ const BIM_ASSETS: BIMAsset[] = (() => {
     {id:"bus",name:"Transit / Bus Shelter",category:"Transport",x:0,z:20,w:3.8,d:1.5,h:2.8},
     {id:"water",name:"Utility / Water Tank",category:"Utilities",x:20,z:-10,w:2.4,d:2.4,h:5},
     {id:"fire",name:"Fire & Emergency Station",category:"Emergency",x:-20,z:10,w:4.5,d:3.8,h:5},
-    {id:"ops",name:"District Operations Hub",category:"Operations",x:0,z:-20,w:4,d:3.5,h:5.5}
+    {id:"ops",name:"District Operations Hub",category:"Operations",x:0,z:-20,w:4,d:3.5,h:5.5},
+    {id:"monument-arch",name:"Central Memorial Arch",category:"Monument",x:-5,z:5,w:5.4,d:5.1,h:4.2},
+    {id:"monument-dome",name:"Civic Heritage Pavilion",category:"Monument",x:5,z:5,w:5.4,d:5.1,h:4.2},
+    {id:"monument-clock",name:"Central Clock Tower",category:"Monument",x:-5,z:-5,w:5.4,d:5.1,h:4.2},
+    {id:"monument-plaza",name:"Grand Fountain Plaza",category:"Monument",x:5,z:-5,w:5.4,d:5.1,h:4.2}
   );
   return items;
 })();
+function CivicMonument({ asset, selected, onClick }: { asset: BIMAsset & { seed: number; district: District }; selected: boolean; onClick: () => void }) {
+ const style=asset.seed%3, stone=style===0?"#d7c39b":style===1?"#b8c9c7":"#c6a77d";
+ return <group position={[asset.x,.1,asset.z]} onClick={e=>{e.stopPropagation();onClick();}}>
+  <mesh position={[0,.12,0]}><boxGeometry args={[5.4,.22,5.1]}/><meshStandardMaterial color="#647d7d"/></mesh>
+  <mesh position={[0,.27,0]}><boxGeometry args={[4.8,.12,4.5]}/><meshStandardMaterial color="#d5c9aa"/></mesh>
+  {style===0?<group>
+   <mesh position={[0,1.35,0]} castShadow><boxGeometry args={[2.35,2.1,1.15]}/><meshStandardMaterial color={stone}/></mesh>
+   {[-1,1].map(x=><group key={x} position={[x*1.55,0,0]}><mesh position={[0,1.15,0]}><cylinderGeometry args={[.22,.3,2.1,12]}/><meshStandardMaterial color={stone}/></mesh><mesh position={[0,2.28,0]}><boxGeometry args={[.55,.16,.55]}/><meshStandardMaterial color="#a88b5d"/></mesh></group>)}
+   <mesh position={[0,2.65,0]}><boxGeometry args={[3.9,.28,1.8]}/><meshStandardMaterial color="#9c7952"/></mesh><mesh position={[0,3.15,0]}><coneGeometry args={[.85,.8,4]}/><meshStandardMaterial color="#b78d55"/></mesh>
+  </group>:style===1?<group>
+   <mesh position={[0,1.35,0]}><cylinderGeometry args={[.95,1.15,2.1,12]}/><meshStandardMaterial color={stone}/></mesh>
+   <mesh position={[0,2.55,0]}><sphereGeometry args={[.98,24,14,0,Math.PI*2,0,Math.PI/2]}/><meshStandardMaterial color="#4f8d91" metalness={.18}/></mesh>
+   <mesh position={[0,3.55,0]}><cylinderGeometry args={[.07,.1,.45,10]}/><meshStandardMaterial color="#d8b66e"/></mesh>
+  </group>:<group>
+   <mesh position={[0,1.1,0]}><boxGeometry args={[2.8,1.7,1.15]}/><meshStandardMaterial color={stone}/></mesh>
+   {[-1,1].map(x=><group key={x} position={[x*1.25,0,0]}><mesh position={[0,1.55,0]}><boxGeometry args={[.3,2.6,.3]}/><meshStandardMaterial color={stone}/></mesh><mesh position={[0,2.9,0]}><coneGeometry args={[.34,.65,4]}/><meshStandardMaterial color="#9c7952"/></mesh></group>)}
+   <mesh position={[0,2.45,0]}><boxGeometry args={[3.1,.22,1.35]}/><meshStandardMaterial color="#9c7952"/></mesh>
+  </group>}
+  {selected&&<mesh position={[0,.03,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[2.75,2.9,48]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
+  <Html position={[0,4.25,0]} center distanceFactor={18} style={{pointerEvents:"none"}}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>
+ </group>;
+}
 function BIMPortfolio({ districts, selectedId, onSelect, onInspect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; onInspect: (asset: BIMAsset) => void }) {
   const models = useMemo(() => BIM_ASSETS.map((asset,index) => {
     const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
     return {...asset, seed: index+401, district};
   }), [districts]);
-  return <group>{models.map(asset => <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
+  return <group>{models.map(asset => asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
@@ -786,7 +812,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">BIM BUILDINGS VISIBLE · 54 ASSETS · SELECT ANY BUILDING</span>
+      <span className="twin-quality">BIM + CIVIC LANDMARKS · 58 ASSETS · SELECT ANY BUILDING</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>

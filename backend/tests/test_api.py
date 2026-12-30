@@ -450,3 +450,69 @@ def test_alert_acknowledgement_is_tenant_scoped(monkeypatch):
     response = client.post("/api/automation/alerts/15/acknowledge", headers={"X-API-Key": key})
     assert response.status_code == 200
     assert captured == {"tenant_id": "acme", "alert_id": 15}
+
+
+
+def test_uploaded_csv_returns_data_quality_and_numeric_analysis():
+    csv_text = "district,traffic,energy\nCentral,40,60\nNorth,50,70\nEast,100,80\nEast,100,80\n"
+    response = client.post(
+        "/api/analytics/analyze-csv",
+        content=csv_text.encode("utf-8"),
+        headers={"Content-Type": "text/csv"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["file_analysis"]["row_count"] == 4
+    assert payload["file_analysis"]["column_count"] == 3
+    assert payload["file_analysis"]["duplicate_row_count"] == 1
+    assert payload["file_analysis"]["data_mode"] == "user_uploaded_csv"
+    traffic = next(column for column in payload["columns"] if column["name"] == "traffic")
+    assert traffic["statistics"]["mean"] == 72.5
+    assert traffic["statistics"]["outlier_count_iqr"] >= 1
+    assert payload["pearson_correlation"]["traffic"]["energy"] > 0
+    assert payload["privacy"]["stored"] is False
+
+
+def test_uploaded_csv_rejects_missing_numeric_columns_and_bad_media_type():
+    no_numeric = client.post(
+        "/api/analytics/analyze-csv",
+        content=b"district,zone\nCentral,A\nNorth,B\n",
+        headers={"Content-Type": "text/csv"},
+    )
+    wrong_type = client.post(
+        "/api/analytics/analyze-csv",
+        content=b"a,b\n1,2\n",
+        headers={"Content-Type": "application/json"},
+    )
+    assert no_numeric.status_code == 422
+    assert wrong_type.status_code == 415
+
+
+def test_uploaded_csv_enforces_size_and_row_limits():
+    too_large = client.post(
+        "/api/analytics/analyze-csv",
+        content=(b"a,b\n" + b"1,2\n" * (1024 * 1024)),
+        headers={"Content-Type": "text/csv"},
+    )
+    too_many_rows = client.post(
+        "/api/analytics/analyze-csv",
+        content=("a,b\n" + "1,2\n" * 20001).encode(),
+        headers={"Content-Type": "text/csv"},
+    )
+    assert too_large.status_code == 413
+    assert too_many_rows.status_code == 413
+
+
+def test_uploaded_csv_rejects_non_utf8_content_and_empty_rows():
+    invalid_encoding = client.post(
+        "/api/analytics/analyze-csv",
+        content=b"a,b\n\xff,2\n",
+        headers={"Content-Type": "text/csv"},
+    )
+    empty = client.post(
+        "/api/analytics/analyze-csv",
+        content=b"a,b\n",
+        headers={"Content-Type": "text/csv"},
+    )
+    assert invalid_encoding.status_code == 422
+    assert empty.status_code == 422

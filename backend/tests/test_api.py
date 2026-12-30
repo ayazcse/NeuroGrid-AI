@@ -110,3 +110,23 @@ def test_telemetry_ingest_rejects_unknown_metric():
 def test_telemetry_history_rejects_unknown_district():
     response = client.get("/api/telemetry/history?district_id=unknown")
     assert response.status_code == 404
+
+
+def test_customer_telemetry_requires_configured_ingest_key(monkeypatch):
+    monkeypatch.delenv("API_INGEST_KEY", raising=False)
+    response = client.post("/api/telemetry/ingest", json={
+        "district_id": "central", "metric": "temperature", "value": 27.5
+    })
+    assert response.status_code == 503
+
+
+def test_customer_telemetry_rejects_invalid_ingest_key(monkeypatch):
+    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
+    response = client.get("/api/telemetry/history", headers={"X-API-Key": "wrong"})
+    assert response.status_code == 401
+
+
+def test_customer_telemetry_requires_key_for_history(monkeypatch):
+    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
+    response = client.get("/api/telemetry/history")
+    assert response.status_code == 401

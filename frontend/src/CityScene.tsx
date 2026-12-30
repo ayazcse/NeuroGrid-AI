@@ -458,14 +458,13 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <span className="twin-quality">MIXED-USE CITY · CIVIC SPACES · ACTIVE STREETS · GIS</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
-    <Canvas camera={{ position: [25, 27, 28], fov: 38 }} shadows dpr={[1, 1.35]} gl={{ antialias: true, powerPreference: "high-performance" }}>
+    <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
       <color attach="background" args={["#101a22"]} />
-      <fog attach="fog" args={["#101a22", 48, 88]} />
+      <fog attach="fog" args={["#101a22", 62, 112]} />
       <ambientLight intensity={0.85} />
       <hemisphereLight args={["#d5e7ed", "#24352f", 1.1]} />
-      <directionalLight position={[18, 28, 12]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} />
+      <directionalLight position={[18, 28, 12]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
-      <Stars radius={100} depth={45} count={500} factor={2.5} saturation={0.1} fade speed={0.12} />
       <Terrain />
       {showRoads && <RoadNetwork />}
       {showRoads && <WaterwayAndBridge />}

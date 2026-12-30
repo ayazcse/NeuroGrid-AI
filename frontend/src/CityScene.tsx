@@ -6,7 +6,7 @@ import { Maximize2, Minimize2, RotateCcw, X } from "lucide-react";
 import OSMContext from "./OSMContext";
 
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
-type AssetDetail = { id: string; name: string; category: string; district: string; status: string; description: string; metrics: [string, string, string][] };
+type AssetDetail = { id: string; name: string; category: string; district: string; status: string; description: string; metrics: [string, string][] };
 type CitySceneProps = {
   districts: District[];
   selectedId: string;
@@ -118,7 +118,7 @@ function Park({ x, z, name, district, onInspect, playground = false }: { x: numb
 function Pond({ x, z, onInspect }: { x: number; z: number; onInspect: (detail: AssetDetail) => void }) {
   const detail: AssetDetail = { id: "central-pond", name: "Willow Pond", category: "Urban water body", district: "West Residential", status: "Water level · demo", description: "Small landscaped pond with a planted edge, walking path and seating.", metrics: [["Water area", "410 m²"], ["Water level", "72%"], ["Edge quality", "Good"]] };
   return <group position={[x, 0.08, z]} onClick={(e) => { e.stopPropagation(); onInspect(detail); }}>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#315f4c", roughness: 1 })}><planeGeometry args={[8.7, 8.4]} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} material={grassMat}><planeGeometry args={[8.7, 8.4]} /></mesh>
     <mesh position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]} material={pondMat}><circleGeometry args={[2.65, 48]} /></mesh>
     <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]} material={pondEdgeMat}><ringGeometry args={[2.68, 2.88, 48]} /></mesh>
     {[-3.3, 3.25].map((a, i) => <Tree key={i} x={a} z={i ? 2.3 : -2.1} size={0.72} />)}

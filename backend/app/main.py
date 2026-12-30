@@ -307,6 +307,32 @@ def district_risk_score(district_id: str):
 
 
 
+@app.get("/api/tenant/profile")
+def tenant_profile(tenant_id: str = Depends(require_ingest_key)):
+    """Return non-secret integration capabilities for the authenticated tenant."""
+    return {
+        "tenant_id": tenant_id,
+        "status": "authenticated",
+        "storage_configured": storage_enabled(),
+        "capabilities": {
+            "single_event_ingest": True,
+            "batch_ingest": True,
+            "max_batch_records": 250,
+            "event_id_idempotency": True,
+            "time_window_history": True,
+        },
+        "supported_metrics": [
+            {"name": "traffic_index", "suggested_unit": "index"},
+            {"name": "energy_index", "suggested_unit": "index"},
+            {"name": "pollution_index", "suggested_unit": "index"},
+            {"name": "temperature", "suggested_unit": "celsius"},
+            {"name": "humidity", "suggested_unit": "percent"},
+            {"name": "water_pressure", "suggested_unit": "kPa"},
+            {"name": "vibration", "suggested_unit": "mm/s"},
+        ],
+    }
+
+
 @app.post("/api/telemetry/ingest", status_code=201)
 def ingest_telemetry(request: TelemetryIngestRequest, tenant_id: str = Depends(require_ingest_key)):
     """Persist a customer or simulator measurement in PostgreSQL; requires X-API-Key."""

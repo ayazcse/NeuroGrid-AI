@@ -6,7 +6,7 @@ import re
 import numpy as np
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
@@ -14,7 +14,7 @@ from functools import lru_cache
 import os
 import hmac
 from fastapi import Header
-from app.storage import storage_enabled, initialize_storage, insert_telemetry, read_telemetry
+from app.storage import storage_enabled, initialize_storage, insert_telemetry, insert_telemetry_batch, read_telemetry
 
 app = FastAPI(
     title="NeuroGrid AI API",
@@ -45,6 +45,17 @@ class TelemetryIngestRequest(BaseModel):
     observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     source: str = Field(default="customer_api", min_length=1, max_length=120)
 
+    @field_validator("observed_at")
+    @classmethod
+    def observed_at_must_include_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone offset")
+        return value
+
+
+class BatchTelemetryIngestRequest(BaseModel):
+    records: list[TelemetryIngestRequest] = Field(min_length=1, max_length=250)
+
 
 def _configured_tenant_keys() -> list[tuple[str, str]]:
     """Load customer credentials from secrets; keys are never exposed in API responses."""
@@ -74,6 +85,8 @@ def require_ingest_key(x_api_key: str | None = Header(default=None, alias="X-API
     credentials = _configured_tenant_keys()
     if not x_api_key:
         raise HTTPException(status_code=401, detail="Missing API key")
+    if len(x_api_key) > 256:
+        raise HTTPException(status_code=401, detail="Invalid API key")
     matched_tenant = None
     for candidate, tenant_id in credentials:
         if hmac.compare_digest(x_api_key, candidate):
@@ -187,7 +200,10 @@ def _trained_demo_model(metric: str):
     X_train, X_test, y_train, y_test = train_test_split(features, values, test_size=0.2, shuffle=False)
     model = RandomForestRegressor(n_estimators=100, max_depth=8, min_samples_leaf=3, random_state=42, n_jobs=-1)
     model.fit(X_train, y_train)
-    return model, float(mean_absolute_error(y_test, model.predict(X_test))), len(X_train), len(X_test), float(np.std(y_test))
+    holdout_predictions = model.predict(X_test)
+    holdout_residuals = y_test - holdout_predictions
+    residual_std = float(np.std(holdout_residuals, ddof=1))
+    return model, float(mean_absolute_error(y_test, holdout_predictions)), len(X_train), len(X_test), residual_std
 
 
 @app.get("/api/forecast/{metric}")
@@ -300,6 +316,35 @@ def ingest_telemetry(request: TelemetryIngestRequest, tenant_id: str = Depends(r
     except Exception:
         raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
     return {"id": record_id, "status": "stored", "tenant_id": tenant_id, "data_mode": "persisted_customer_or_simulator_input"}
+
+
+@app.post("/api/telemetry/ingest/batch", status_code=201)
+def ingest_telemetry_batch(request: BatchTelemetryIngestRequest, tenant_id: str = Depends(require_ingest_key)):
+    """Atomically persist a bounded batch of measurements for one authenticated tenant."""
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    records = [
+        {
+            "district_id": item.district_id,
+            "metric": item.metric,
+            "value": item.value,
+            "unit": item.unit,
+            "observed_at": item.observed_at,
+            "source": item.source,
+        }
+        for item in request.records
+    ]
+    try:
+        record_ids = insert_telemetry_batch(tenant_id=tenant_id, records=records)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Telemetry batch could not be committed")
+    return {
+        "count": len(record_ids),
+        "ids": record_ids,
+        "status": "stored",
+        "tenant_id": tenant_id,
+        "data_mode": "persisted_customer_or_simulator_input",
+    }
 
 
 @app.get("/api/telemetry/history")

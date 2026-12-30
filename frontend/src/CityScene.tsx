@@ -112,19 +112,27 @@ function Vehicle({ route, offset, speed, color, mode, density }: { route: number
   </group>;
 }
 
-function TrafficSignals({ mode }: { mode: TrafficMode }) {
-  const signals = [-20, -10, 0, 10, 20];
-  return <group>{signals.flatMap(x => signals.map(z => {
-    const phase = (Math.abs(x) * .19 + Math.abs(z) * .11) % 14;
+function TrafficSignal({ x, z, mode }: { x: number; z: number; mode: TrafficMode }) {
+  const ewLight = useRef<THREE.MeshBasicMaterial>(null);
+  const nsLight = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(state => {
+    const phase = (state.clock.elapsedTime + Math.abs(x) * .19 + Math.abs(z) * .11) % 14;
     const ew = mode === "east-west" || (mode === "adaptive" && phase < 7);
     const ns = mode === "north-south" || (mode === "adaptive" && phase >= 7);
-    return <group key={x + ":" + z} position={[x + 1.75, .12, z + 1.75]}>
-      <mesh position={[0, .8, 0]}><cylinderGeometry args={[.045,.06,1.6,8]}/><meshStandardMaterial color="#526a75"/></mesh>
-      <mesh position={[0,1.65,0]}><boxGeometry args={[.22,.5,.16]}/><meshStandardMaterial color="#172630"/></mesh>
-      <mesh position={[0,1.78,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial color={ew ? "#35d49b" : "#e65d62"}/></mesh>
-      <mesh position={[0,1.53,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial color={ns ? "#35d49b" : "#e65d62"}/></mesh>
-    </group>;
-  }))}</group>;
+    if (ewLight.current) ewLight.current.color.set(ew ? "#35d49b" : "#e65d62");
+    if (nsLight.current) nsLight.current.color.set(ns ? "#35d49b" : "#e65d62");
+  });
+  return <group position={[x + 1.75, .12, z + 1.75]}>
+    <mesh position={[0, .8, 0]}><cylinderGeometry args={[.045,.06,1.6,8]}/><meshStandardMaterial color="#526a75"/></mesh>
+    <mesh position={[0,1.65,0]}><boxGeometry args={[.22,.5,.16]}/><meshStandardMaterial color="#172630"/></mesh>
+    <mesh position={[0,1.78,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial ref={ewLight} color="#35d49b"/></mesh>
+    <mesh position={[0,1.53,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial ref={nsLight} color="#e65d62"/></mesh>
+  </group>;
+}
+
+function TrafficSignals({ mode }: { mode: TrafficMode }) {
+  const signals = [-20, -10, 0, 10, 20];
+  return <group>{signals.flatMap(x => signals.map(z => <TrafficSignal key={x + ":" + z} x={x} z={z} mode={mode} />))}</group>;
 }
 
 function TrafficFleet({ mode, density }: { mode: TrafficMode; density: number }) {

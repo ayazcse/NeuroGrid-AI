@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, Building2, ChevronDown, CircleHelp, CloudSun, Command, Cpu, Droplets, Gauge, Layers3, MapPinned, Maximize2, Menu, Radio, Search, Settings2, ShieldCheck, Sparkles, Zap } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart, Bar } from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Line, LineChart, BarChart, Bar } from "recharts";
 import CityScene from "./CityScene";
 
 const districts = [
@@ -25,6 +25,54 @@ function Metric({ icon: Icon, label, value, unit, change, positive }: any) {
     <div className="metric-top"><span className="metric-icon"><Icon size={17} /></span><span className="metric-change">{positive ? <ArrowDownRight size={13}/> : <ArrowUpRight size={13}/>} {change}</span></div>
     <div className="metric-label">{label}</div><div className="metric-value">{value}<small>{unit}</small></div>
   </div>;
+}
+
+
+function OperationalWorkspace({ section, districts, selected, onSelect, trafficBoost, energyBoost, setTrafficBoost, setEnergyBoost }: any) {
+  const [metric, setMetric] = useState("traffic");
+  const [horizon, setHorizon] = useState(24);
+  const [forecast, setForecast] = useState<any[]>([]);
+  const [forecastNote, setForecastNote] = useState("");
+  const [telemetryRows, setTelemetryRows] = useState<any[]>([]);
+  const [simulationResult, setSimulationResult] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const district = districts.find((d: any) => d.id === selected) || districts[0];
+  useEffect(() => {
+    let active = true;
+    if (section === "AI Forecasts") {
+      apiGet<any>(`/api/forecast/${metric}?horizon=${horizon}`).then(data => { if (active) { setForecast(data.predictions || []); setForecastNote(data.note || ""); setError(""); } }).catch(() => { if (active) setError("Forecast API is unavailable. Please retry when the backend is online."); });
+    }
+    if (["Mobility", "Environment", "Energy & Water"].includes(section)) {
+      const id = section === "Mobility" ? "traffic" : section === "Environment" ? "pollution" : "energy";
+      apiGet<any>(`/api/telemetry?points=48&district_id=${selected}`).then(data => { if (active) setTelemetryRows(data.data || []); }).catch(() => { if (active) setError("Telemetry API unavailable. Showing the district reference profile."); });
+    }
+    return () => { active = false; };
+  }, [section, metric, horizon, selected]);
+  const runScenario = async () => {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/simulate`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ district_id: selected, traffic_delta: trafficBoost, energy_delta: energyBoost, horizon_hours: 24 }) });
+      if (!response.ok) throw new Error("Simulation request failed");
+      const data = await response.json();
+      if (data.error) throw new Error(data.error);
+      setSimulationResult(data);
+    } catch (e: any) { setError(e.message || "Could not run scenario."); }
+    finally { setBusy(false); }
+  };
+  const values = telemetryRows.map((p: any, i: number) => ({ time: new Date(p.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }), traffic: p.traffic_index, energy: p.energy_index, pollution: p.pollution_index, sequence: i + 1 }));
+  const titleMap: Record<string,string> = { "City Digital Twin": "Spatial command view", "Mobility": "Movement & network performance", "Environment": "Environmental conditions", "Energy & Water": "Utility network operations", "AI Forecasts": "Predictive outlook", "Scenario Lab": "What-if planning workspace" };
+  const introMap: Record<string,string> = { "City Digital Twin": "Explore the urban fabric, select districts and inspect spatial layers.", "Mobility": "Review generated mobility signals for the selected district.", "Environment": "Track air-quality pressure and environmental telemetry.", "Energy & Water": "Monitor utility demand and network capacity indicators.", "AI Forecasts": "Explore baseline projections across a configurable planning horizon.", "Scenario Lab": "Change demand assumptions and submit them to the simulation API." };
+  return <section className="workspace-view">
+    <div className="workspace-intro"><div><div className="panel-kicker">OPERATIONS WORKSPACE / {section.toUpperCase()}</div><h2>{titleMap[section]}</h2><p>{introMap[section]}</p></div><span className="data-source-tag">SYNTHETIC DEMO DATA</span></div>
+    {error && <div className="api-notice">{error}</div>}
+    {section === "City Digital Twin" && <div className="panel"><div className="panel-header"><div><div className="panel-kicker">GEOSPATIAL VIEWPORT</div><h2>Interactive 3D city model</h2></div><span className="data-source-tag">GIS LAYERS AVAILABLE</span></div><CityScene districts={districts} selectedId={selected} onSelect={onSelect}/><div className="district-strip">{districts.map((d: any) => <button key={d.id} className={selected === d.id ? "district-chip selected" : "district-chip"} onClick={() => onSelect(d.id)}>{d.name}</button>)}</div></div>}
+    {section === "Mobility" && <><div className="workspace-kpis"><div className="panel"><span>District traffic load</span><strong>{district.traffic}%</strong><small>Reference demand index</small></div><div className="panel"><span>Mobility index</span><strong>{Math.max(0, Math.min(100, 100 - district.traffic + 22))}</strong><small>Higher indicates smoother movement</small></div><div className="panel"><span>Scenario adjustment</span><strong>{trafficBoost > 0 ? "+" : ""}{trafficBoost}%</strong><small>Current what-if input</small></div></div><div className="panel"><div className="panel-header"><div><div className="panel-kicker">TELEMETRY SERIES</div><h2>Traffic intensity · last 48 samples</h2></div></div><div className="workspace-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={values}><CartesianGrid stroke="#233b49" strokeDasharray="3 5"/><XAxis dataKey="time" tick={{fill:"#8298a6",fontSize:10}} interval="7"/><YAxis domain={[0,100]} tick={{fill:"#8298a6",fontSize:10}}/><Tooltip contentStyle={{background:"#102333",border:"1px solid #355263",borderRadius:8}}/><Area dataKey="traffic" name="Traffic index" stroke="#51bfd0" fill="#51bfd0" fillOpacity={0.13}/></AreaChart></ResponsiveContainer></div></div></>}
+    {section === "Environment" && <><div className="workspace-kpis"><div className="panel"><span>Air quality pressure</span><strong>{district.air}</strong><small>Illustrative index / 100</small></div><div className="panel"><span>Pollution signal</span><strong>{values.length ? Math.round(values.reduce((a:number,b:any)=>a+b.pollution,0)/values.length) : 34}</strong><small>48-point telemetry mean</small></div><div className="panel"><span>District</span><strong className="kpi-text">{district.name}</strong><small>Selected monitoring area</small></div></div><div className="panel"><div className="panel-kicker">ENVIRONMENTAL TELEMETRY</div><h2>Pollution signal history</h2><div className="workspace-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={values}><CartesianGrid stroke="#233b49" strokeDasharray="3 5"/><XAxis dataKey="time" tick={{fill:"#8298a6",fontSize:10}} interval="7"/><YAxis domain={[0,100]} tick={{fill:"#8298a6",fontSize:10}}/><Tooltip contentStyle={{background:"#102333",border:"1px solid #355263",borderRadius:8}}/><Line dataKey="pollution" name="Pollution index" stroke="#d4a75f" strokeWidth={2} dot={false}/></LineChart></ResponsiveContainer></div></div></>}
+    {section === "Energy & Water" && <><div className="workspace-kpis"><div className="panel"><span>Energy utilization</span><strong>{district.energy}%</strong><small>District reference load</small></div><div className="panel"><span>Water network capacity</span><strong>{district.water}%</strong><small>Available capacity</small></div><div className="panel"><span>Energy demand shift</span><strong>{energyBoost > 0 ? "+" : ""}{energyBoost}%</strong><small>Scenario input</small></div></div><div className="panel"><div className="panel-kicker">UTILITY TELEMETRY</div><h2>Energy demand signal</h2><div className="workspace-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={values}><CartesianGrid stroke="#233b49" strokeDasharray="3 5"/><XAxis dataKey="time" tick={{fill:"#8298a6",fontSize:10}} interval="7"/><YAxis domain={[0,100]} tick={{fill:"#8298a6",fontSize:10}}/><Tooltip contentStyle={{background:"#102333",border:"1px solid #355263",borderRadius:8}}/><Area dataKey="energy" name="Energy index" stroke="#a88af2" fill="#a88af2" fillOpacity={0.13}/></AreaChart></ResponsiveContainer></div></div></>}
+    {section === "AI Forecasts" && <><div className="panel forecast-toolbar"><label>Forecast metric <select value={metric} onChange={e=>setMetric(e.target.value)}><option value="traffic">Traffic</option><option value="energy">Energy</option><option value="pollution">Pollution</option></select></label><label>Horizon <select value={horizon} onChange={e=>setHorizon(Number(e.target.value))}><option value={12}>12 hours</option><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option></select></label></div><div className="panel"><div className="panel-header"><div><div className="panel-kicker">SEASONAL BASELINE MODEL</div><h2>{metric[0].toUpperCase()+metric.slice(1)} forecast · {horizon} steps</h2></div><span className="data-source-tag">MODEL: DEMO BASELINE</span></div><div className="workspace-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={forecast}><CartesianGrid stroke="#233b49" strokeDasharray="3 5"/><XAxis dataKey="step" tick={{fill:"#8298a6",fontSize:10}}/><YAxis domain={[0,100]} tick={{fill:"#8298a6",fontSize:10}}/><Tooltip contentStyle={{background:"#102333",border:"1px solid #355263",borderRadius:8}}/><Line dataKey="prediction" name="Predicted index" stroke="#6ac8d4" strokeWidth={2.5} dot={false}/></LineChart></ResponsiveContainer></div><p className="forecast-note">{forecastNote}</p></div></>}
+    {section === "Scenario Lab" && <div className="panel scenario-workspace"><div className="panel-kicker">SCENARIO INPUTS</div><h2>{district.name}</h2><p className="scenario-copy">Adjust demand and run the backend simulation. Values are bounded by the API.</p><div className="scenario-control"><div><label>Traffic demand shift</label><b>{trafficBoost > 0 ? "+" : ""}{trafficBoost}%</b></div><input type="range" min="-50" max="100" value={trafficBoost} onChange={e=>{setTrafficBoost(Number(e.target.value));setSimulationResult(null);}}/></div><div className="scenario-control"><div><label>Energy demand shift</label><b>{energyBoost > 0 ? "+" : ""}{energyBoost}%</b></div><input type="range" min="-50" max="100" value={energyBoost} onChange={e=>{setEnergyBoost(Number(e.target.value));setSimulationResult(null);}}/></div><div className="forecast-toolbar"><button className="primary-action" disabled={busy} onClick={runScenario}>{busy ? "Running simulation…" : "Run scenario simulation"}</button><button className="reset-button" onClick={()=>{setTrafficBoost(0);setEnergyBoost(0);setSimulationResult(null);}}>Reset inputs</button></div>{simulationResult && <div className="scenario-result"><div><span>Projected district pressure</span><strong>{simulationResult.projected_pressure_score}<small>/100</small></strong><p>{simulationResult.interpretation}</p></div><span className="simulation-tag active">API RESULT · {simulationResult.horizon_hours}H</span></div>}</div>}
+  </section>;
 }
 
 export default function App() {
@@ -73,7 +121,7 @@ export default function App() {
       <div className="page-content">
         <div className="page-heading"><div><div className="eyebrow"><span/> SMART CITY DIGITAL TWIN <span className="version">PLATFORM 1.0</span></div><h1>{section === "Overview" ? "City intelligence, in real time." : section}</h1><p>Unified operational visibility across mobility, environment and urban utilities.</p></div><button className="date-button"><Radio size={15}/> Live demo feed <ChevronDown size={14}/></button></div>
 
-        <div className="metric-grid">
+        {section !== "Overview" && <OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} />}\n        {section === "Overview" && <>\n        <div className="metric-grid">
           <Metric icon={Activity} label="Mobility index" value={format((apiSummary?.mobility_index ?? 68) + trafficBoost * .25)} unit="/100" change="API" positive />
           <Metric icon={CloudSun} label="Air quality index" value={format(apiSummary?.air_quality_index ?? 42)} unit=" AQI" change="API" positive />
           <Metric icon={Zap} label="Energy demand" value={format((apiSummary?.energy_demand_mw ?? 8.42) + energyBoost * .04)} unit=" MW" change="API" positive={false}/>
@@ -120,7 +168,7 @@ export default function App() {
             <div className="api-footnote">Method: explainable_weighted_index_v1 · Synthetic demo data</div>
           </section>
         </div>
-        <footer className="footer"><span><ShieldCheck size={14}/> DEMONSTRATION ENVIRONMENT · NOT A LIVE MUNICIPAL CONTROL SYSTEM</span><span>NEUROGRID AI <b>•</b> URBAN INTELLIGENCE</span></footer>
+        <footer className="footer"><span><ShieldCheck size={14}/> DEMONSTRATION ENVIRONMENT · NOT A LIVE MUNICIPAL CONTROL SYSTEM</span><span>NEUROGRID AI <b>•</b> URBAN INTELLIGENCE</span></footer>\n        </>}
       </div>
     </main>
   </div>;

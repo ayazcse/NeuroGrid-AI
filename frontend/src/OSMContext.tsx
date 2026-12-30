@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";\nimport { Html } from "@react-three/drei";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Html } from "@react-three/drei";
 import * as THREE from "three";
 
 type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };
@@ -63,7 +64,8 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
   }, [enabled, elements.length, status]);
   if (!enabled) return null;
   return <group>
-    {elements.length > 0 && <OSMFeatures elements={elements} />}\n    <Html position={[-14, 4.5, -14]} center distanceFactor={12} style={{ pointerEvents: "none" }}><div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.length} FEATURES` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div></Html>
+    {elements.length > 0 && <OSMFeatures elements={elements} />}
+    <Html position={[-14, 4.5, -14]} center distanceFactor={12} style={{ pointerEvents: "none" }}><div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.length} FEATURES` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div></Html>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
       <ringGeometry args={[RADIUS * 0.018, RADIUS * 0.018 + 0.035, 96]} />
       <meshBasicMaterial color="#52d8e9" transparent opacity={0.6} />

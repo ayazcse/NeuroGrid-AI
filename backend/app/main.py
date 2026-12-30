@@ -22,13 +22,34 @@ app = FastAPI(
     description="Demo smart-city digital twin and urban intelligence API."
 )
 
+# Keep the browser API surface restricted to the published dashboard and
+# explicitly configured customer frontends. A wildcard is never accepted.
+DEFAULT_CORS_ORIGIN = "https://neurogrid-ai.onrender.com"
+configured_cors_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip() and origin.strip() != "*"
+]
+CORS_ORIGINS = list(dict.fromkeys([DEFAULT_CORS_ORIGIN, *configured_cors_origins]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",") if origin.strip()],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Accept", "Content-Type", "X-API-Key"],
 )
+
+@app.middleware("http")
+async def apply_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 DISTRICTS = [
     {"id": "central", "name": "Central District", "traffic": 72, "aqi": 42, "energy_mw": 2.4, "water_capacity": 64, "risk": "moderate"},

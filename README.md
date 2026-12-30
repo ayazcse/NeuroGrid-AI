@@ -81,3 +81,9 @@ Run frontend checks with `npm run build`. Run backend tests with `pytest` from `
 
 ## License
 MIT
+
+
+## Analytics and rule evaluation
+- `GET /api/analytics/insights` — descriptive statistics (mean, median, standard deviation, P95 and linear trend) for labelled synthetic demo telemetry.
+- `GET /api/analytics/export.csv` — downloads up to 168 demo telemetry samples as CSV; rows carry `data_mode=synthetic_demo`.
+- `POST /api/automation/evaluate` — evaluates up to 30 threshold rules against up to 250 timestamped observations and returns severity-ranked alerts. This endpoint is evaluation-only: no external notifications or equipment actions are sent, and rules are not persisted.

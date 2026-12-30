@@ -18,9 +18,9 @@ NeuroGrid AI is an interactive, data-driven smart-city digital twin prototype. I
 - OSM building heights use `height` / `building:levels` tags when present, with a documented visual fallback.
 - Geographic coordinates are projected into the local 3D scene for visualization.
 - OSM is an external community data source and requires network access. The scene falls back to its synthetic demo city if the service is unavailable.
-- Terrain samples are fetched from Open-Meteo's elevation endpoint, based on the Copernicus DEM 2021 GLO-90 (90 m) dataset, then bilinearly interpolated across the 3D mesh. A procedural fallback is used if the API is unavailable. This is terrain context, not survey-grade engineering elevation.
+- The default terrain is a procedural visual surface for the demonstration scene. It is not sourced from a surveyed DEM and must not be used for engineering, drainage or flood modelling.
 
-### Geospatial data attribution\n- Building footprints and road geometry: © OpenStreetMap contributors, Open Database License (ODbL). https://www.openstreetmap.org/copyright\n- Terrain elevation: Copernicus DEM 2021 GLO-90, delivered through Open-Meteo Elevation API. Attribute Open-Meteo and the Copernicus programme. https://open-meteo.com/en/docs/elevation-api · https://doi.org/10.5270/ESA-c5d3d65. The free API tier is for non-commercial use; obtain the appropriate commercial access or use a separately licensed DEM source before selling/operating this as a commercial service.\n\n### OpenStreetMap attribution
+### OpenStreetMap attribution
 Map geometry is queried from the OpenStreetMap Overpass API. © OpenStreetMap contributors, licensed under the Open Database License (ODbL). See https://www.openstreetmap.org/copyright and https://opendatacommons.org/licenses/odbl/.
 \n## Durable telemetry storage
 

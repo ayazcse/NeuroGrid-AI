@@ -3,8 +3,10 @@ from typing import Literal
 import json
 import math
 import re
+import io
+import pandas as pd
 import numpy as np
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
@@ -386,6 +388,121 @@ def analytics_insights(points: int = 48):
         "statistical_methods": ["mean", "median", "standard_deviation", "95th_percentile", "linear_trend"],
         "data_mode": "synthetic_demo",
         "note": "Descriptive statistics are calculated from generated demonstration telemetry, not live customer measurements.",
+    }
+
+
+@app.post("/api/analytics/analyze-csv")
+async def analyze_uploaded_csv(request: Request):
+    """Analyze an uploaded CSV in memory; never persist or echo the submitted data."""
+    content_type = request.headers.get("content-type", "").lower()
+    if "text/csv" not in content_type and "application/csv" not in content_type:
+        raise HTTPException(status_code=415, detail="Send the file as text/csv")
+    raw = await request.body()
+    if not raw:
+        raise HTTPException(status_code=400, detail="CSV file is empty")
+    if len(raw) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="CSV upload limit is 2 MB")
+    try:
+        csv_text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=422, detail="CSV must use UTF-8 encoding")
+    try:
+        frame = pd.read_csv(io.StringIO(csv_text), nrows=20001)
+    except (pd.errors.ParserError, pd.errors.EmptyDataError, ValueError):
+        raise HTTPException(status_code=422, detail="CSV could not be parsed; check its headers, delimiters and quoting")
+    if frame.empty:
+        raise HTTPException(status_code=422, detail="CSV must contain at least one data row")
+    if len(frame) > 20000:
+        raise HTTPException(status_code=413, detail="CSV row limit is 20,000")
+    if len(frame.columns) > 40:
+        raise HTTPException(status_code=413, detail="CSV column limit is 40")
+    if len(frame.columns) < 2:
+        raise HTTPException(status_code=422, detail="CSV must contain at least two columns")
+    if frame.columns.duplicated().any():
+        raise HTTPException(status_code=422, detail="CSV column names must be unique")
+    frame.columns = [str(column).strip()[:120] for column in frame.columns]
+    if any(not column for column in frame.columns) or len(set(frame.columns)) != len(frame.columns):
+        raise HTTPException(status_code=422, detail="CSV headers must be non-empty and unique after trimming")
+
+    numeric = frame.select_dtypes(include=[np.number]).replace([np.inf, -np.inf], np.nan)
+    if numeric.empty:
+        raise HTTPException(status_code=422, detail="No numeric columns found; include at least one numeric field")
+    if len(numeric.columns) > 20:
+        raise HTTPException(status_code=413, detail="CSV can contain at most 20 numeric columns for analysis")
+
+    column_profiles = []
+    for name in frame.columns:
+        series = frame[name]
+        missing = int(series.isna().sum())
+        profile = {
+            "name": str(name),
+            "dtype": str(series.dtype),
+            "missing_count": missing,
+            "missing_pct": round(missing / len(frame) * 100, 2),
+            "unique_count": int(series.nunique(dropna=True)),
+        }
+        if name in numeric.columns:
+            values = numeric[name].dropna().to_numpy(dtype=float)
+            if values.size:
+                q1, q3 = np.percentile(values, [25, 75])
+                iqr = float(q3 - q1)
+                lower, upper = float(q1 - 1.5 * iqr), float(q3 + 1.5 * iqr)
+                outliers = int(np.sum((values < lower) | (values > upper)))
+                slope = float(np.polyfit(np.arange(values.size), values, 1)[0]) if values.size > 1 else 0.0
+                mean_value = float(np.mean(values))
+                profile["statistics"] = {
+                    "valid_count": int(values.size),
+                    "mean": round(mean_value, 4),
+                    "median": round(float(np.median(values)), 4),
+                    "std_dev": round(float(np.std(values, ddof=1)), 4) if values.size > 1 else 0.0,
+                    "minimum": round(float(np.min(values)), 4),
+                    "q1": round(float(q1), 4),
+                    "q3": round(float(q3), 4),
+                    "p95": round(float(np.percentile(values, 95)), 4),
+                    "maximum": round(float(np.max(values)), 4),
+                    "outlier_count_iqr": outliers,
+                    "trend_slope_per_valid_row": round(slope, 6),
+                    "trend": "rising" if slope > 1e-6 else "falling" if slope < -1e-6 else "stable",
+                }
+            profile["kind"] = "numeric"
+        elif series.dtype == object:
+            profile["kind"] = "categorical"
+            profile["top_values"] = [
+                {"value": str(value)[:80], "count": int(count)}
+                for value, count in series.value_counts(dropna=True).head(5).items()
+            ]
+        else:
+            profile["kind"] = "other"
+        column_profiles.append(profile)
+
+    correlation = {}
+    corr = numeric.corr(method="pearson", min_periods=3).fillna(0)
+    for column in corr.columns:
+        correlation[str(column)] = {
+            str(other): round(float(corr.loc[column, other]), 4)
+            for other in corr.columns
+        }
+
+    total_cells = int(frame.shape[0] * frame.shape[1])
+    missing_cells = int(frame.isna().sum().sum())
+    return {
+        "file_analysis": {
+            "row_count": int(len(frame)),
+            "column_count": int(len(frame.columns)),
+            "numeric_column_count": int(len(numeric.columns)),
+            "categorical_column_count": int(sum(1 for item in column_profiles if item["kind"] == "categorical")),
+            "duplicate_row_count": int(frame.duplicated().sum()),
+            "missing_cell_count": missing_cells,
+            "missing_cell_pct": round(missing_cells / total_cells * 100, 2) if total_cells else 0.0,
+            "data_mode": "user_uploaded_csv",
+        },
+        "columns": column_profiles,
+        "pearson_correlation": correlation,
+        "methods": ["descriptive_statistics", "IQR_outlier_detection", "linear_trend", "pearson_correlation", "data_quality_profile"],
+        "privacy": {
+            "stored": False,
+            "note": "The uploaded CSV is analyzed in memory for this request only and is not saved by this API.",
+        },
     }
 
 

@@ -181,17 +181,19 @@ function findSafeRoute(mode: EmergencyMode, predictedTraffic: number): GridPoint
 }
 
 function getDetourRoad(road: number, route: number, mode: EmergencyMode): number {
-  if (mode === "off" || mode === "evacuation") return road;
+  if (mode === "off") return road;
   const vertical = route % 2 === 1;
-  if (mode === "crowd") {
-    // Keep vehicles away from the crowd's 10,10 block using separate parallel corridors.
-    if (road !== 10) return road;
-    return vertical ? 0 : 20;
+  // Divert BOTH approaches to the incident intersection, not just one road axis.
+  // The paired horizontal/vertical corridors are moved to parallel streets.
+  if (mode === "fire") return road === 0 ? 10 : road;
+  if (mode === "flood" || mode === "evacuation") return road === 10 ? 0 : road;
+  if (mode === "road") {
+    if (road === -10) return -20; // damaged north-south approach
+    if (road === 10) return 0;    // damaged east-west approach
+    return road;
   }
-  const affectedAxis = mode === "fire" ? 0 : 10;
-  if (road !== affectedAxis) return road;
-  // Move vehicles to the next parallel corridor around the active incident.
-  return affectedAxis === 0 ? 10 : 0;
+  if (mode === "crowd" && road === 10) return vertical ? 0 : 20;
+  return road;
 }
 
 function EmergencyRouteLine({ path }: { path: GridPoint[] }) {
@@ -217,7 +219,9 @@ function EmergencyPlannerPanel({ mode, path, predictedTraffic, forecastStatus }:
     <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Estimated travel</span><b>{eta} sec · simulated</b></div>
     {mode === "crowd" && <div style={{display:"flex",justifyContent:"space-between",marginTop:8,fontSize:11}}><span>Simulated crowd</span><b>22 people · high-density zone</b></div>}
     {mode === "crowd" && <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Vehicle diversion</span><b>2 corridors rerouted</b></div>}
-    <div style={{marginTop:9,fontSize:10,color:"#70ddb7"}}>Avoiding active {mode.toUpperCase()} zone · {path.length-1} road segments</div>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:8,fontSize:11}}><span>Traffic response</span><b>{mode === "fire" ? "2 approaches diverted" : mode === "flood" ? "Flooded junction bypass" : mode === "road" ? "Damaged roads bypassed" : mode === "crowd" ? "Crowd perimeter bypass" : "Evacuation access managed"}</b></div>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Active closure</span><b>{mode === "fire" ? "Central / 0,0" : mode === "road" ? "NW–SE / −10,10" : "SE / 10,10"}</b></div>
+    <div style={{marginTop:9,fontSize:10,color:"#70ddb7"}}>Incident-aware vehicle rerouting · {path.length-1} response-route segments · simulation</div>
   </div>;
 }
 

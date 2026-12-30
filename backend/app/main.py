@@ -5,6 +5,7 @@ import math
 import re
 import numpy as np
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from sklearn.ensemble import RandomForestRegressor
@@ -131,6 +132,43 @@ class ScenarioRequest(BaseModel):
     traffic_delta: float = Field(default=0, ge=-50, le=100)
     energy_delta: float = Field(default=0, ge=-50, le=100)
     horizon_hours: int = Field(default=24, ge=1, le=168)
+
+
+class AutomationRule(BaseModel):
+    rule_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    name: str = Field(min_length=1, max_length=100)
+    metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"]
+    operator: Literal[">", ">=", "<", "<=", "=="]
+    threshold: float = Field(allow_inf_nan=False, ge=-100000, le=100000)
+    severity: Literal["info", "warning", "critical"] = "warning"
+    enabled: bool = True
+
+
+class AutomationObservation(BaseModel):
+    district_id: str = Field(default="demo", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"]
+    value: float = Field(allow_inf_nan=False, ge=-100000, le=100000)
+    observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @field_validator("observed_at")
+    @classmethod
+    def automation_timestamp_must_be_aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("observed_at must include a timezone offset")
+        return value
+
+
+class AutomationEvaluateRequest(BaseModel):
+    rules: list[AutomationRule] = Field(min_length=1, max_length=30)
+    observations: list[AutomationObservation] = Field(min_length=1, max_length=250)
+
+    @field_validator("rules")
+    @classmethod
+    def rule_ids_must_be_unique(cls, rules: list[AutomationRule]):
+        identifiers = [rule.rule_id for rule in rules]
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("rule_id values must be unique")
+        return rules
 
 @app.get("/")
 def root():
@@ -311,6 +349,107 @@ def anomalies(points: int = 48, threshold: float = 2.8):
         "data_mode": "synthetic_demo",
         "note": "Anomaly scores are computed from illustrative generated telemetry, not verified city sensor feeds.",
     }
+
+
+@app.get("/api/analytics/insights")
+def analytics_insights(points: int = 48):
+    """Descriptive statistics over the clearly labelled synthetic demonstration series."""
+    points = max(1, min(points, 168))
+    rows = telemetry(points=points)["data"]
+    metrics = {
+        "traffic_index": [row["traffic_index"] for row in rows],
+        "energy_index": [row["energy_index"] for row in rows],
+        "pollution_index": [row["pollution_index"] for row in rows],
+    }
+    insights = {}
+    for metric, raw_values in metrics.items():
+        values = np.asarray(raw_values, dtype=float)
+        slope = float(np.polyfit(np.arange(len(values)), values, 1)[0]) if len(values) > 1 else 0.0
+        insights[metric] = {
+            "count": int(values.size),
+            "mean": round(float(np.mean(values)), 2),
+            "median": round(float(np.median(values)), 2),
+            "std_dev": round(float(np.std(values)), 2),
+            "minimum": round(float(np.min(values)), 2),
+            "p95": round(float(np.percentile(values, 95)), 2),
+            "maximum": round(float(np.max(values)), 2),
+            "trend_slope_per_sample": round(slope, 4),
+            "trend": "rising" if slope > 0.05 else "falling" if slope < -0.05 else "stable",
+        }
+    return {
+        "sample_count": len(rows),
+        "metrics": insights,
+        "statistical_methods": ["mean", "median", "standard_deviation", "95th_percentile", "linear_trend"],
+        "data_mode": "synthetic_demo",
+        "note": "Descriptive statistics are calculated from generated demonstration telemetry, not live customer measurements.",
+    }
+
+
+@app.get("/api/analytics/export.csv")
+def export_analytics_csv(points: int = 168):
+    """Download a bounded CSV sample; the response explicitly identifies demo data."""
+    points = max(1, min(points, 168))
+    rows = telemetry(points=points)["data"]
+    header = "timestamp,district_id,traffic_index,energy_index,pollution_index,data_mode"
+    lines = [header]
+    for row in rows:
+        lines.append(",".join([
+            row["timestamp"],
+            row["district_id"],
+            str(row["traffic_index"]),
+            str(row["energy_index"]),
+            str(row["pollution_index"]),
+            row["data_mode"],
+        ]))
+    return Response(
+        content="\\n".join(lines) + "\\n",
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="neurogrid-demo-telemetry.csv"'},
+    )
+
+
+@app.post("/api/automation/evaluate")
+def evaluate_automation(request: AutomationEvaluateRequest):
+    """Evaluate caller-configured threshold rules; no external action is executed."""
+    triggered = []
+    enabled_rules = [rule for rule in request.rules if rule.enabled]
+    for observation in request.observations:
+        for rule in enabled_rules:
+            if rule.metric != observation.metric:
+                continue
+            matched = {
+                ">": observation.value > rule.threshold,
+                ">=": observation.value >= rule.threshold,
+                "<": observation.value < rule.threshold,
+                "<=": observation.value <= rule.threshold,
+                "==": observation.value == rule.threshold,
+            }[rule.operator]
+            if matched:
+                triggered.append({
+                    "rule_id": rule.rule_id,
+                    "rule_name": rule.name,
+                    "metric": observation.metric,
+                    "observed_value": observation.value,
+                    "operator": rule.operator,
+                    "threshold": rule.threshold,
+                    "severity": rule.severity,
+                    "district_id": observation.district_id,
+                    "observed_at": observation.observed_at.isoformat(),
+                    "recommended_action": "Review the signal and follow the site's approved operating procedure.",
+                })
+    triggered.sort(key=lambda item: {"critical": 0, "warning": 1, "info": 2}[item["severity"]])
+    return {
+        "rules_received": len(request.rules),
+        "rules_enabled": len(enabled_rules),
+        "observations_evaluated": len(request.observations),
+        "triggered_count": len(triggered),
+        "triggered_alerts": triggered[:100],
+        "execution_mode": "evaluation_only",
+        "external_notifications_sent": False,
+        "data_mode": "caller_supplied_observations",
+        "note": "Rules are evaluated for this request only. Persistent rule storage, scheduled evaluation and external notifications require customer infrastructure and integration.",
+    }
+
 
 
 @app.get("/api/risk-score/{district_id}")

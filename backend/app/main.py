@@ -351,15 +351,23 @@ def ingest_telemetry_batch(request: BatchTelemetryIngestRequest, tenant_id: str 
 def telemetry_history(
     district_id: str | None = None,
     metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"] | None = None,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
     limit: int = 100,
     tenant_id: str = Depends(require_ingest_key),
 ):
     """Read persisted measurements; requires X-API-Key and never mixes synthetic demo series."""
+    if start_at and (start_at.tzinfo is None or start_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="start_at must include a timezone offset")
+    if end_at and (end_at.tzinfo is None or end_at.utcoffset() is None):
+        raise HTTPException(status_code=422, detail="end_at must include a timezone offset")
+    if start_at and end_at and start_at >= end_at:
+        raise HTTPException(status_code=422, detail="start_at must be earlier than end_at")
     if not storage_enabled():
         raise HTTPException(status_code=503, detail="Durable storage is not configured")
     limit = max(1, min(limit, 1000))
     try:
-        rows = read_telemetry(tenant_id=tenant_id, district_id=district_id, metric=metric, limit=limit)
+        rows = read_telemetry(tenant_id=tenant_id, district_id=district_id, metric=metric, start_at=start_at, end_at=end_at, limit=limit)
     except Exception:
         raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
     for row in rows:

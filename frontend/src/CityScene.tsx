@@ -284,7 +284,7 @@ function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incide
     const proposed = current + targetSpeed * Math.min(delta, 0.05);
     let next = proposed;
     if (hasJunctionAhead && current <= stopLine && proposed > stopLine) {
-      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime);
+      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime, density);
       const green = vertical ? greens.northSouth : greens.eastWest;
       if (!green) next = stopLine;
     }

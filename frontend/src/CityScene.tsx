@@ -559,6 +559,7 @@ function SelectableCityAssets({onInspect,selectedId}:{onInspect:(asset:CityAsset
    <mesh position={[0,2.93,0]}><sphereGeometry args={[.12,12,8]}/><meshStandardMaterial color="#d9b66e" metalness={.35}/></mesh>
    {[-1,1].map(x=><group key={x} position={[x*1.95,.15,-1.45]}><mesh position={[0,1.45,0]} castShadow><cylinderGeometry args={[.22,.3,2.9,12]}/><meshStandardMaterial color="#d6d8c9"/></mesh><mesh position={[0,3.05,0]}><coneGeometry args={[.3,.55,12]}/><meshStandardMaterial color="#4b9b9a"/></mesh><mesh position={[0,3.42,0]}><sphereGeometry args={[.08,10,8]}/><meshStandardMaterial color="#d9b66e"/></mesh></group>)}
    <mesh position={[0,.62,1.57]}><boxGeometry args={[.9,1.05,.08]}/><meshStandardMaterial color="#6a8f91"/></mesh>
+   <Html position={[0,4.15,0]} center distanceFactor={15} style={{pointerEvents:"none"}}><div className="scene-label">COMMUNITY MOSQUE</div></Html>
   </group>}
   {asset.id==="temple-north"&&<group>
    <mesh position={[0,.12,0]}><boxGeometry args={[4.8,.22,4.2]}/><meshStandardMaterial color="#c5b79f"/></mesh>

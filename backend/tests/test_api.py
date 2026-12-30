@@ -99,12 +99,13 @@ def test_telemetry_ingest_rejects_unknown_district(monkeypatch):
     assert response.status_code == 404
 
 
-def test_telemetry_ingest_rejects_unknown_metric():
+def test_telemetry_ingest_rejects_unknown_metric(monkeypatch):
+    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
     response = client.post("/api/telemetry/ingest", json={
         "district_id": "central",
         "metric": "imaginary_metric",
         "value": 27.5
-    })
+    }, headers={"X-API-Key": "test-secret"})
     assert response.status_code == 422
 
 

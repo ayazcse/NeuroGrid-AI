@@ -355,3 +355,25 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   .scene-legend span:last-child{display:none}
   .city-scene-shell:fullscreen .city-asset-details{left:10px;right:10px;bottom:38px;width:auto}
 }
+
+
+/* Configurable rule evaluation workspace */
+.automation-description{margin:5px 0 0;color:#91aaba;font-size:11px;line-height:1.5}
+.automation-rule-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.automation-rule{display:grid;gap:9px;padding:13px;border:1px solid #244255;border-radius:10px;background:#0b1e2c;color:#bcd0dc;font-size:11px}
+.automation-rule b{font-size:22px;color:#e8f6fb;font-variant-numeric:tabular-nums}
+.automation-rule input{width:100%;accent-color:#39bbd0}
+.automation-results{margin-top:16px;padding-top:14px;border-top:1px solid #1b3949}
+.automation-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.automation-summary>div{display:grid;gap:5px;padding:11px;border:1px solid #244255;border-radius:9px;background:#0b1e2c}
+.automation-summary span{font-size:10px;color:#91aaba}
+.automation-summary b{font-size:20px;color:#e8f6fb;font-variant-numeric:tabular-nums}
+.automation-alert{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 2px;border-bottom:1px solid #173346}
+.automation-alert>i{width:7px;height:7px;border-radius:50%;background:#d4a75f}
+.automation-alert>i.critical{background:#f05b68}.automation-alert>i.info{background:#16d7a2}
+.automation-alert>div{display:grid;gap:4px;min-width:0}
+.automation-alert b{font-size:11px;color:#dceaf1}
+.automation-alert span,.automation-alert small{font-size:10px;color:#93aab8;overflow-wrap:anywhere}
+.automation-alert em{font-size:9px;color:#d7e5ec;font-style:normal;letter-spacing:.06em}
+.automation-empty{padding:14px;border:1px dashed #315064;border-radius:8px;color:#a8bdca;font-size:11px}
+@media(max-width:650px){.automation-rule-grid{grid-template-columns:1fr}.automation-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.automation-summary>div{padding:8px}.automation-summary b{font-size:17px}.automation-alert{grid-template-columns:8px minmax(0,1fr)}.automation-alert em{grid-column:2}}

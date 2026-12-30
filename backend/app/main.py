@@ -134,7 +134,7 @@ def forecast(metric: Literal["traffic", "energy", "pollution"], horizon: int = 2
     model, mae, training_rows, test_rows, residual_std = _trained_demo_model(metric)
     now_hour = datetime.now(timezone.utc).timestamp() / 3600
     future_hours = np.arange(now_hour, now_hour + horizon, dtype=float)
-    features = np.column_stack([future_hours % 24, future_hours % (24 * 7), np.sin(2 * np.pi * future_hours / 24), np.sin(2 * np.pi * future_hours / (24 * 7)), future_hours / (24 * 365)])
+    features = np.column_stack([future_hours % 24, future_hours % (24 * 7), np.sin(2 * np.pi * future_hours / 24), np.sin(2 * np.pi * future_hours / (24 * 7)), future_hours / (24 * 120)])
     predictions = np.clip(model.predict(features), 0, 100)
     values = [{"step": i + 1, "prediction": round(float(v), 2), "lower": round(float(max(0, v - 1.96 * residual_std)), 2), "upper": round(float(min(100, v + 1.96 * residual_std)), 2)} for i, v in enumerate(predictions)]
     return {"metric": metric, "horizon": horizon, "model": "random_forest_synthetic_demo", "evaluation": {"mae": round(mae, 3), "holdout_rows": test_rows, "training_rows": training_rows}, "predictions": values, "data_mode": "synthetic_demo", "note": "Random Forest trained and evaluated on reproducible synthetic telemetry. Replace with validated customer sensor history before operational use."}

@@ -402,7 +402,7 @@ def export_analytics_csv(points: int = 168):
             row["data_mode"],
         ]))
     return Response(
-        content="\\n".join(lines) + "\\n",
+        content=chr(10).join(lines) + chr(10),
         media_type="text/csv",
         headers={"Content-Disposition": 'attachment; filename="neurogrid-demo-telemetry.csv"'},
     )

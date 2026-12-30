@@ -36,6 +36,10 @@ Supported metrics: traffic, energy, pollution, temperature, humidity, water pres
 
 Demo telemetry and stored customer telemetry remain separate. The current Render service has no NeuroGrid-owned database attached, so persistence stays disabled until an owner provisions a dedicated managed PostgreSQL database and sets `DATABASE_URL`. Do not reuse another application’s database. Before a commercial launch, add per-customer key rotation/revocation, rate limiting, retention/export/deletion workflows, audit logging, backups, and privacy terms.
 
+## Product and integration guides
+- [Device integration](docs/DEVICE_INTEGRATION.md) — API keys, single / batch ingestion, history queries and metric contract.
+- [Product readiness](docs/PRODUCT_READINESS.md) — implemented scope, pilot requirements and commercial launch gates.
+
 ## Architecture
 - `frontend/`: React + TypeScript + Vite + Three.js / React Three Fiber.
 - `backend/`: FastAPI, Pandas, NumPy, scikit-learn.

@@ -26,6 +26,7 @@ def storage_enabled() -> bool:
     return _engine() is not None
 
 
+@lru_cache(maxsize=1)
 def initialize_storage() -> bool:
     engine = _engine()
     if engine is None:
@@ -106,7 +107,7 @@ def insert_telemetry_batch(*, tenant_id: str, records: list[dict]) -> list[int]:
 
 
 
-def read_telemetry(*, tenant_id: str, district_id: str | None, metric: str | None, limit: int):
+def read_telemetry(*, tenant_id: str, district_id: str | None, metric: str | None, start_at, end_at, limit: int):
     if not initialize_storage():
         raise RuntimeError("DATABASE_URL is not configured")
     engine = _engine()
@@ -118,6 +119,12 @@ def read_telemetry(*, tenant_id: str, district_id: str | None, metric: str | Non
     if metric:
         clauses.append("metric = :metric")
         params["metric"] = metric
+    if start_at:
+        clauses.append("observed_at >= :start_at")
+        params["start_at"] = start_at
+    if end_at:
+        clauses.append("observed_at <= :end_at")
+        params["end_at"] = end_at
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with engine.connect() as conn:
         rows = conn.execute(text("""

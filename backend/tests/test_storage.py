@@ -39,6 +39,7 @@ def test_batch_insert_uses_one_tenant_scoped_transaction(monkeypatch):
 
     records = [
         {
+            "event_id": "event-a-0001",
             "district_id": "plant_a",
             "metric": "temperature",
             "value": 25.4,
@@ -47,6 +48,7 @@ def test_batch_insert_uses_one_tenant_scoped_transaction(monkeypatch):
             "source": "sensor_01",
         },
         {
+            "event_id": "event-b-0002",
             "district_id": "plant_b",
             "metric": "vibration",
             "value": 0.12,
@@ -62,6 +64,8 @@ def test_batch_insert_uses_one_tenant_scoped_transaction(monkeypatch):
     assert engine.transaction_count == 1
     assert "INSERT INTO telemetry_records" in engine.connection.statement
     assert "RETURNING id" in engine.connection.statement
+    assert "ON CONFLICT" in engine.connection.statement
+    assert engine.connection.parameters["event_id_0"] == "event-a-0001"
     assert engine.connection.parameters["tenant_id_0"] == "acme"
     assert engine.connection.parameters["tenant_id_1"] == "acme"
     assert engine.connection.parameters["district_id_1"] == "plant_b"

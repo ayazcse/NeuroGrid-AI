@@ -403,3 +403,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .uploaded-file-title span{font-size:10px;color:#6fcdb6}
 .uploaded-column-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 @media(max-width:650px){.csv-upload-row{align-items:stretch;flex-direction:column}.csv-file-label{align-items:flex-start;flex-direction:column}.csv-file-label input{width:100%}.uploaded-column-grid{grid-template-columns:1fr}}
+
+
+.correlation-table-wrap{margin-top:14px;padding-top:12px;border-top:1px solid #1d3a4b;overflow-x:auto}
+.correlation-table-wrap h3{margin:0 0 8px;color:#c8dae3;font-size:11px;font-weight:600}
+.correlation-table{border-collapse:collapse;width:100%;min-width:360px;font-size:10px}
+.correlation-table th,.correlation-table td{padding:7px 9px;border-bottom:1px solid #1a3445;text-align:right;white-space:nowrap}
+.correlation-table th:first-child,.correlation-table tbody th{text-align:left;color:#a8c0ce;font-weight:600}
+.correlation-table td{color:#d2e5ec;font-variant-numeric:tabular-nums}

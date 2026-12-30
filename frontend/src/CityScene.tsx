@@ -192,6 +192,52 @@ function DistrictOverlays({ districts, selectedId, onSelect, mode }: { districts
   </group>)}</>;
 }
 
+
+type CityAsset = { id: string; name: string; category: string; status: string; description: string; metrics: [string, string][]; position: [number, number, number]; color: string };
+
+const extraAssets: CityAsset[] = [
+  { id: "school-east", name: "Riverside Public School", category: "Education campus", status: "Demo operational", description: "Illustrative school campus with academic block, courtyard and green perimeter.", metrics: [["Buildings", "3 blocks"], ["Campus", "1.8 ha"], ["Occupancy", "Demo data"]], position: [17.7, 0.08, -15.7], color: "#d9b36f" },
+  { id: "park-east", name: "Riverside Park", category: "Public green space", status: "Demo operational", description: "Neighbourhood park with walking paths, planted trees and seating.", metrics: [["Trees", "18"], ["Paths", "420 m"], ["Area", "0.9 ha"]], position: [17.6, 0.08, 14.9], color: "#46a77d" },
+  { id: "pond-west", name: "Community Pond", category: "Water feature", status: "Demo monitored", description: "Illustrative pond with planted edge and a short pedestrian path.", metrics: [["Water level", "1.4 m"], ["Quality index", "92 / 100"], ["Sensors", "2 demo"]], position: [-17.6, 0.08, 15.1], color: "#55b9d0" },
+  { id: "homes-west", name: "Garden Homes", category: "Residential cluster", status: "Demo occupied", description: "Low-rise residential homes with shared courtyard and planted frontage.", metrics: [["Homes", "6"], ["Floors", "2"], ["Occupancy", "Demo data"]], position: [-17.7, 0.08, -15.3], color: "#d1a16e" }
+];
+
+function SelectableCityAssets({ onInspect, selectedId }: { onInspect: (asset: CityAsset) => void; selectedId: string }) {
+  return <group>
+    {extraAssets.map((asset) => <group key={asset.id} position={asset.position} onClick={(e) => { e.stopPropagation(); onInspect(asset); }}>
+      <mesh position={[0, 0.16, 0]}><boxGeometry args={asset.id === "school-east" ? [2.9, 0.32, 2.4] : asset.id === "park-east" ? [3.0, 0.12, 2.7] : [2.7, 0.12, 2.4]} /><meshStandardMaterial color={asset.id === "pond-west" ? "#2e8296" : asset.id === "park-east" ? "#347454" : "#647b82"} roughness={0.82} /></mesh>
+      {asset.id === "school-east" && <group position={[0, 0.25, 0]}><mesh position={[0, 0.62, 0]} castShadow><boxGeometry args={[1.65, 1.15, 1.25]} /><meshStandardMaterial color="#b4a17c" /></mesh><mesh position={[0, 1.22, 0]}><boxGeometry args={[1.78, 0.12, 1.38]} /><meshStandardMaterial color="#536d7c" /></mesh></group>}
+      {asset.id === "homes-west" && [-0.65, 0.65].map((x) => <group key={x} position={[x, 0.24, 0]}><mesh position={[0, 0.48, 0]} castShadow><boxGeometry args={[0.78, 0.88, 1.05]} /><meshStandardMaterial color="#b68f70" /></mesh><mesh position={[0, 0.96, 0]}><coneGeometry args={[0.64, 0.42, 4]} /><meshStandardMaterial color="#526b70" /></mesh></group>)}
+      {asset.id === "park-east" && [-0.8, 0, 0.8].map((x, i) => <group key={x} position={[x, 0.18, i % 2 ? 0.6 : -0.6]}><mesh position={[0, 0.35, 0]}><cylinderGeometry args={[0.055, 0.075, 0.7, 7]} /><meshStandardMaterial color="#75563c" /></mesh><mesh position={[0, 0.82, 0]}><icosahedronGeometry args={[0.38, 1]} /><meshStandardMaterial color="#36966b" /></mesh></group>)}
+      {asset.id === "pond-west" && <mesh position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.92, 32]} /><meshPhysicalMaterial color="#45a8c0" roughness={0.18} metalness={0.18} clearcoat={0.8} /></mesh>}
+      {selectedId === asset.id && <mesh position={[0, 1.7, 0]}><torusGeometry args={[1.1, 0.035, 8, 32]} /><meshBasicMaterial color="#ffd27a" /></mesh>}
+      <Html position={[0, 2.0, 0]} center distanceFactor={18} style={{ pointerEvents: "none" }}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>
+    </group>)}
+  </group>;
+}
+
+function AnimatedPeopleAndCycles() {
+  const walkers = useRef<(THREE.Group | null)[]>([]);
+  const riders = useRef<(THREE.Group | null)[]>([]);
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    walkers.current.forEach((g, i) => { if (g) { const a = t * 0.22 + i * 2.1; g.position.set(-16 + Math.sin(a) * 1.1, 0.13, 14 + Math.cos(a) * 0.8); g.rotation.y = a; } });
+    riders.current.forEach((g, i) => { if (g) { const x = ((t * 1.3 + i * 5) % 42) - 21; g.position.set(x, 0.16, i % 2 ? -10.35 : 10.35); g.rotation.y = 0; } });
+  });
+  return <group>
+    {[0,1,2,3].map(i => <group key={"walker"+i} ref={el => { walkers.current[i] = el; }}><mesh position={[0,0.2,0]}><capsuleGeometry args={[0.07,0.27,3,6]} /><meshStandardMaterial color={i%2 ? "#e4b27b" : "#d5e6ed"} /></mesh><mesh position={[0,0.43,0]}><sphereGeometry args={[0.085,8,8]} /><meshStandardMaterial color="#c99b79" /></mesh></group>)}
+    {[0,1].map(i => <group key={"rider"+i} ref={el => { riders.current[i] = el; }}><mesh position={[0,0.22,0]}><torusGeometry args={[0.19,0.025,6,16]} /><meshStandardMaterial color="#b8cbd2" /></mesh><mesh position={[0,0.42,0]}><capsuleGeometry args={[0.055,0.2,3,6]} /><meshStandardMaterial color="#4bc0d0" /></mesh></group>)}
+  </group>;
+}
+
+function DeliveryTrucks() {
+  return <group>{[0,1].map((i) => <group key={i} position={[-18 + i * 36, 0.22, i ? -10.35 : 10.35]} rotation={[0, i ? Math.PI : 0, 0]}>
+    <mesh><boxGeometry args={[1.25,0.42,0.52]} /><meshStandardMaterial color="#d6e0e2" metalness={0.2} roughness={0.45} /></mesh>
+    <mesh position={[0.52,0.02,0]}><boxGeometry args={[0.36,0.34,0.5]} /><meshStandardMaterial color="#399db5" /></mesh>
+    {[-0.38,0.38].map(x=>[-0.22,0.22].map(z=><mesh key={x+":"+z} position={[x,-0.23,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[0.1,0.1,0.06,10]} /><meshStandardMaterial color="#151d23" /></mesh>))}
+  </group>)}</group>;
+}
+
 function Terrain() {
   const geometry = useMemo(() => {
     const g = new THREE.PlaneGeometry(50, 50, 32, 32);
@@ -228,12 +274,18 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
   const [trafficVisible, setTrafficVisible] = useState(true);
   const [osmVisible, setOsmVisible] = useState(false);
-  return <div className="city-canvas">
+  const [asset, setAsset] = useState<CityAsset | null>(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
+  const toggleFullScreen = async () => { try { if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.(); else await document.exitFullscreen?.(); } catch { setFullScreen(false); } };
+  return <div ref={shellRef} className="city-canvas city-scene-shell">
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
       <span className="twin-quality">3D URBAN MODEL · 144 BUILDINGS · 28 VEHICLES · GIS OVERLAY</span>
+      <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 38 }} shadows dpr={[1, 1.35]} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <color attach="background" args={["#101a22"]} />
@@ -252,10 +304,13 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
       {trafficVisible && <TrafficFleet />}
+      <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
+      {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
-    <div className="scene-legend"><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select a building</span></div>
+    {asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
+    <div className="scene-legend"><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
   </div>;
 }

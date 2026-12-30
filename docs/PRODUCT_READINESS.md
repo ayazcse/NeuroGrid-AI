@@ -67,3 +67,12 @@ The default hosted experience is a **demonstration environment**. Generated tele
 **Commercial production:** only after security / privacy review, data-rights review, model validation on representative data, support operations, resilience testing and contractual requirements are complete.
 
 A green build is necessary, but it is not evidence of production readiness or model validity.
+
+
+
+## Rule-based automation and analytics (portfolio/demo scope)
+- `POST /api/automation/evaluate` accepts bounded, caller-configured threshold rules and timestamped observations, then returns severity-ranked triggered alerts. It is evaluation-only: it does not send email/SMS or control equipment, and rules are not persisted.
+- `GET /api/analytics/insights` provides mean, median, standard deviation, P95, minimum/maximum and a linear trend direction for the labelled synthetic demonstration telemetry.
+- `GET /api/analytics/export.csv` downloads a bounded demonstration telemetry CSV. The `data_mode` column labels every row as synthetic demo data.
+- The dashboard Alerts workspace lets a reviewer tune three thresholds, evaluate selected-district sample telemetry and inspect resulting alerts. It does not claim to deliver live notifications.
+- Before an operational customer pilot, add durable tenant-scoped rule storage, scheduled evaluation, notification delivery (email/webhook/SMS where authorized), alert acknowledgement/escalation, audit history and load tests against customer-approved telemetry.

@@ -60,29 +60,37 @@ function Building({ x, z, h, w, d, seed, selected, onClick }: { x: number; z: nu
     {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
   </group>;
 }
-function CityBuildings({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
-  const blocks = useMemo(() => {
-    const items: { x: number; z: number; h: number; w: number; d: number; seed: number; district: District }[] = [];
-    const centers = [-15, -5, 5, 15];
-    centers.forEach((bx, blockX) => centers.forEach((bz, blockZ) => {
-      for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-        const seed = blockX * 137 + blockZ * 41 + row * 13 + col * 7 + 29;
-        const x = bx + (col - 1) * 2.35 + Math.sin(seed) * 0.24;
-        const z = bz + (row - 1) * 2.35 + Math.cos(seed) * 0.24;
-        // Keep four corner plots clear for visible civic landmarks.
-        if (Math.abs(x)>15.7 && Math.abs(z)>15.7) continue;
-        // Reserve three small civic plots for the community worship landmarks.
-        if ([[0,16],[0,-16],[16,0]].some(([px,pz])=>Math.hypot(x-px,z-pz)<4.15)) continue;
-        const district = districts.reduce((best,d)=>Math.hypot(d.x-x,d.z-z)<Math.hypot(best.x-x,best.z-z)?d:best,districts[0]);
-        const centrality=Math.max(0,1-Math.hypot(x,z)/30);
-        const style=Math.abs(seed)%6;
-        const h=[2.4,3.2,2.1,5.2,3.8,2.8][style]+(Math.abs(seed*17)%18)/5+centrality*(style===3?4.2:1.6);
-        items.push({x,z,h,w:1.22+(Math.abs(seed*3)%5)*.13,d:1.2+(Math.abs(seed*7)%5)*.14,seed,district});
-      }
-    }));
-    return items;
-  }, [districts]);
-  return <>{blocks.map((b) => <Building key={b.seed} {...b} selected={selectedId === b.district.id} onClick={() => onSelect(b.district.id)} />)}</>;
+
+type BIMAsset = { id: string; name: string; category: string; x: number; z: number; w: number; d: number; h: number };
+const BIM_ASSETS: BIMAsset[] = (() => {
+  const items: BIMAsset[] = [];
+  const xs = [-19,-14,-9,-4,4,9,14,19], zs = [-18,-12,-6,6,12,18];
+  xs.forEach((x,ix) => zs.forEach((z,iz) => {
+    if ([4,9].includes(Math.abs(x)) && [6,12].includes(Math.abs(z))) return;
+    const w = (ix+iz)%3===0 ? 3 : 2.4;
+    const d = (ix*2+iz)%2===0 ? 3.2 : 2.6;
+    const h = [7.5,10.5,13.5,16.5][(ix+iz)%4];
+    items.push({id:`res-${ix}-${iz}`,name:`Residential / Mixed-use Block ${ix+1}-${iz+1}`,category:"Residential",x,z,w,d,h});
+  }));
+  [-16,-12,-8,8,12,16].forEach((x,i)=>items.push({id:`shop-${i}`,name:`Alpha II Market Shop ${i+1}`,category:"Commercial",x,z:2.9,w:2,d:1.5,h:3.6}));
+  items.push(
+    {id:"hospital",name:"NeuroGrid Community Hospital",category:"Healthcare",x:20,z:10,w:5.5,d:5,h:8},
+    {id:"school",name:"Alpha II Public School",category:"Education",x:-10,z:20,w:6,d:4.5,h:6.5},
+    {id:"mosque",name:"Community Mosque",category:"Religious",x:-20,z:-10,w:4,d:4,h:7},
+    {id:"community",name:"Community Centre",category:"Public",x:10,z:-20,w:4.5,d:3.8,h:5},
+    {id:"bus",name:"Transit / Bus Shelter",category:"Transport",x:0,z:20,w:3.8,d:1.5,h:2.8},
+    {id:"water",name:"Utility / Water Tank",category:"Utilities",x:20,z:-10,w:2.4,d:2.4,h:5},
+    {id:"fire",name:"Fire & Emergency Station",category:"Emergency",x:-20,z:10,w:4.5,d:3.8,h:5},
+    {id:"ops",name:"District Operations Hub",category:"Operations",x:0,z:-20,w:4,d:3.5,h:5.5}
+  );
+  return items;
+})();
+function BIMPortfolio({ districts, selectedId, onSelect, onInspect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; onInspect: (asset: BIMAsset) => void }) {
+  const models = useMemo(() => BIM_ASSETS.map((asset,index) => {
+    const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
+    return {...asset, seed: index+401, district};
+  }), [districts]);
+  return <>{models.map(asset => <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h*.55} w={asset.w*.55} d={asset.d*.55} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}</>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
@@ -764,7 +772,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   }, []);
   const emergencyRoute = useMemo(() => findSafeRoute(emergencyMode, predictedTraffic ?? 50), [emergencyMode, predictedTraffic]);
   const [osmVisible, setOsmVisible] = useState(false);
-  const [asset, setAsset] = useState<CityAsset | null>(null);
+  const [asset, setAsset] = useState<CityAsset | null>(null);\n  const [selectedBimAsset, setSelectedBimAsset] = useState<BIMAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
@@ -777,7 +785,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">MIXED-USE CITY · CIVIC SPACES · ACTIVE STREETS · GIS</span>
+      <span className="twin-quality">IFC4 BIM MASSING · 51 ASSETS · ROADS · GIS</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
@@ -793,7 +801,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
-      {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
+      {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={setSelectedBimAsset} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
       {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
@@ -806,7 +814,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
     <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />
-    {asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
+    {selectedBimAsset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">IFC4 BIM · {selectedBimAsset.category.toUpperCase()}</span><h3>{selectedBimAsset.name}</h3><p>MODEL ELEMENT · {selectedBimAsset.id.toUpperCase()}</p></div><button aria-label="Close BIM details" onClick={() => setSelectedBimAsset(null)}>×</button></div><div className="asset-detail-status"><i /> BIM MASSING MODEL</div><div className="asset-detail-metrics"><div><span>Height</span><b>{selectedBimAsset.h.toFixed(1)} m</b></div><div><span>Footprint</span><b>{(selectedBimAsset.w*selectedBimAsset.d).toFixed(1)} m²</b></div><div><span>Floors (est.)</span><b>{Math.max(1,Math.round(selectedBimAsset.h/3.2))}</b></div></div></div>}{asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
     <div className="scene-legend"><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
   </div>;
 }

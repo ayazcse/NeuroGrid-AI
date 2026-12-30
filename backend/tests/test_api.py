@@ -64,6 +64,10 @@ def test_forecast_uses_evaluated_model_and_bounded_intervals():
     payload = response.json()
     assert payload["model"] == "random_forest_synthetic_demo"
     assert payload["evaluation"]["mae"] >= 0
+    assert payload["evaluation"]["rmse"] >= 0
+    assert -1 <= payload["evaluation"]["r2"] <= 1
+    assert payload["evaluation"]["baseline_mae"] >= 0
+    assert "skill_vs_seasonal_baseline_pct" in payload["evaluation"]
     assert len(payload["predictions"]) == 12
     for point in payload["predictions"]:
         assert 0 <= point["lower"] <= point["prediction"] <= point["upper"] <= 100
@@ -76,6 +80,10 @@ def test_model_health_reports_synthetic_training_provenance():
     assert payload["training_data"] == "synthetic_demo"
     assert payload["production_ready"] is False
     assert set(payload["metrics"]) == {"traffic", "energy", "pollution"}
+    for metric in payload["metrics"].values():
+        assert metric["rmse"] >= 0
+        assert metric["baseline_mae"] >= 0
+        assert "skill_vs_seasonal_baseline_pct" in metric
 
 
 def test_unknown_district_telemetry_returns_404():

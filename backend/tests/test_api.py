@@ -56,3 +56,33 @@ def test_district_risk_score_has_weighted_drivers():
 def test_unknown_district_risk_returns_404():
     response = client.get("/api/risk-score/unknown")
     assert response.status_code == 404
+
+
+def test_forecast_uses_evaluated_model_and_bounded_intervals():
+    response = client.get("/api/forecast/traffic?horizon=12")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model"] == "random_forest_synthetic_demo"
+    assert payload["evaluation"]["mae"] >= 0
+    assert len(payload["predictions"]) == 12
+    for point in payload["predictions"]:
+        assert 0 <= point["lower"] <= point["prediction"] <= point["upper"] <= 100
+
+
+def test_model_health_reports_synthetic_training_provenance():
+    response = client.get("/api/model/health")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["training_data"] == "synthetic_demo"
+    assert payload["production_ready"] is False
+    assert set(payload["metrics"]) == {"traffic", "energy", "pollution"}
+
+
+def test_unknown_district_telemetry_returns_404():
+    response = client.get("/api/telemetry?district_id=unknown")
+    assert response.status_code == 404
+
+
+def test_unknown_district_simulation_returns_404():
+    response = client.post("/api/simulate", json={"district_id": "unknown"})
+    assert response.status_code == 404

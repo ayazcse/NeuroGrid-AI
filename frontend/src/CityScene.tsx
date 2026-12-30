@@ -85,13 +85,22 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
   return <>{blocks.map((b) => <Building key={b.seed} {...b} selected={selectedId === b.district.id} onClick={() => onSelect(b.district.id)} />)}</>;
 }
 
-function Vehicle({ route, offset, speed, color }: { route: number; offset: number; speed: number; color: string }) {
+type TrafficMode = "adaptive" | "east-west" | "north-south";
+
+function Vehicle({ route, offset, speed, color, mode, density }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number }) {
   const ref = useRef<THREE.Group>(null);
   useFrame((state) => {
     if (!ref.current) return;
-    const t = (state.clock.elapsedTime * speed + offset) % 44 - 22;
     const vertical = route % 2 === 1;
     const road = [-20, -10, 0, 10, 20][Math.floor(route / 2) % 5];
+    const raw = (state.clock.elapsedTime * speed * (1.45 - density * 0.55) + offset) % 44 - 22;
+    const junction = Math.round(raw / 10) * 10;
+    const nearJunction = Math.abs(raw - junction) < 1.65 && Math.abs(junction) <= 20;
+    const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(junction) * 0.11) % 14;
+    const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
+    const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
+    const green = vertical ? northSouthGreen : eastWestGreen;
+    const t = nearJunction && !green ? junction - 1.7 : raw;
     ref.current.position.set(vertical ? road + (route % 4 === 1 ? 0.35 : -0.35) : t, 0.2, vertical ? t : road + (route % 4 === 1 ? -0.35 : 0.35));
     ref.current.rotation.y = vertical ? Math.PI / 2 : 0;
   });
@@ -103,9 +112,24 @@ function Vehicle({ route, offset, speed, color }: { route: number; offset: numbe
   </group>;
 }
 
-function TrafficFleet() {
-  const fleet = useMemo(() => Array.from({ length: 28 }, (_, i) => ({ route: i % 10, offset: i * 3.2, speed: 0.28 + (i % 5) * 0.055, color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5] })), []);
-  return <>{fleet.map((car, i) => <Vehicle key={i} {...car} />)}</>;
+function TrafficSignals({ mode }: { mode: TrafficMode }) {
+  const signals = [-20, -10, 0, 10, 20];
+  return <group>{signals.flatMap(x => signals.map(z => {
+    const phase = (Math.abs(x) * .19 + Math.abs(z) * .11) % 14;
+    const ew = mode === "east-west" || (mode === "adaptive" && phase < 7);
+    const ns = mode === "north-south" || (mode === "adaptive" && phase >= 7);
+    return <group key={x + ":" + z} position={[x + 1.75, .12, z + 1.75]}>
+      <mesh position={[0, .8, 0]}><cylinderGeometry args={[.045,.06,1.6,8]}/><meshStandardMaterial color="#526a75"/></mesh>
+      <mesh position={[0,1.65,0]}><boxGeometry args={[.22,.5,.16]}/><meshStandardMaterial color="#172630"/></mesh>
+      <mesh position={[0,1.78,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial color={ew ? "#35d49b" : "#e65d62"}/></mesh>
+      <mesh position={[0,1.53,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial color={ns ? "#35d49b" : "#e65d62"}/></mesh>
+    </group>;
+  }))}</group>;
+}
+
+function TrafficFleet({ mode, density }: { mode: TrafficMode; density: number }) {
+  const fleet = useMemo(() => Array.from({ length: 40 }, (_, i) => ({ route: i % 10, offset: i * 2.2, speed: 0.28 + (i % 5) * 0.055, color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5] })), []);
+  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} />)}</>;
 }
 
 function AlphaTwoStreetCharacter(){
@@ -408,6 +432,8 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const showSensors = layers?.sensors ?? true;
   const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
   const [trafficVisible, setTrafficVisible] = useState(true);
+  const [trafficMode, setTrafficMode] = useState<TrafficMode>("adaptive");
+  const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [osmVisible, setOsmVisible] = useState(false);
   const [asset, setAsset] = useState<CityAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -417,7 +443,9 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   return <div ref={shellRef} className="city-canvas city-scene-shell">
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
-      <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button>
+      <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
+      <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
+      <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
       <span className="twin-quality">MIXED-USE CITY · CIVIC SPACES · ACTIVE STREETS · GIS</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
@@ -439,7 +467,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <TrafficFleet />}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} /><TrafficFleet mode={trafficMode} density={trafficDensity} /></>}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}

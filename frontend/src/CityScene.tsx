@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import OSMContext from "./OSMContext";
 
-type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
+const CENTER_LAT = 28.6139;\nconst CENTER_LON = 77.2090;\nconst GEO_SCALE = 0.018;\n\ntype District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 
 const roadMat = new THREE.MeshStandardMaterial({ color: "#172b38", roughness: 0.92 });
 
@@ -102,19 +102,59 @@ function District({ district, selected, onSelect, heatmap }: { district: Distric
 }
 
 function Terrain() {
+  const [dem, setDem] = useState<number[] | null>(null);
+  const [demStatus, setDemStatus] = useState<"loading" | "loaded" | "fallback">("loading");
   const geometry = useMemo(() => {
     const g = new THREE.PlaneGeometry(48, 48, 72, 72);
     const p = g.attributes.position as THREE.BufferAttribute;
+    const gridSize = 10;
+    const values = dem && dem.length === gridSize * gridSize ? dem : null;
+    const base = values ? Math.min(...values) : 0;
+    const sample = (gx: number, gy: number) => {
+      if (!values) {
+        const x = gx / 72 * 48 - 24;
+        const y = gy / 72 * 48 - 24;
+        return Math.sin(x * 0.18) * Math.cos(y * 0.14) * 0.16 + Math.exp(-((x + 9) ** 2 + (y - 7) ** 2) / 100) * 0.32;
+      }
+      const fx = gx / 72 * (gridSize - 1), fy = gy / 72 * (gridSize - 1);
+      const x0 = Math.floor(fx), y0 = Math.floor(fy);
+      const x1 = Math.min(gridSize - 1, x0 + 1), y1 = Math.min(gridSize - 1, y0 + 1);
+      const tx = fx - x0, ty = fy - y0;
+      const a = values[y0 * gridSize + x0] * (1 - tx) + values[y0 * gridSize + x1] * tx;
+      const b = values[y1 * gridSize + x0] * (1 - tx) + values[y1 * gridSize + x1] * tx;
+      return ((a * (1 - ty) + b * ty) - base) * 0.04;
+    };
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i);
-      const ridge = Math.sin(x * 0.18) * Math.cos(y * 0.14) * 0.16;
-      const basin = Math.exp(-((x + 9) ** 2 + (y - 7) ** 2) / 100) * 0.32;
-      p.setZ(i, ridge + basin);
+      const gx = Math.round((p.getX(i) + 24) / 48 * 72);
+      const gy = Math.round((p.getY(i) + 24) / 48 * 72);
+      p.setZ(i, sample(gx, gy));
     }
     g.computeVertexNormals();
     return g;
+  }, [dem]);
+  useEffect(() => {
+    let cancelled = false;
+    const size = 10, lats: string[] = [], lons: string[] = [];
+    for (let row = 0; row < size; row++) {
+      for (let col = 0; col < size; col++) {
+        const worldX = -24 + col / (size - 1) * 48;
+        const worldZ = 24 - row / (size - 1) * 48;
+        lats.push((CENTER_LAT - worldZ / (110540 * GEO_SCALE)).toFixed(6));
+        lons.push((CENTER_LON + worldX / (111320 * Math.cos(CENTER_LAT * Math.PI / 180) * GEO_SCALE)).toFixed(6));
+      }
+    }
+    const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats.join(",")}&longitude=${lons.join(",")}`;
+    fetch(url).then(r => { if (!r.ok) throw new Error("Elevation service unavailable"); return r.json(); })
+      .then(data => { if (!cancelled && Array.isArray(data.elevation) && data.elevation.length === size * size) { setDem(data.elevation); setDemStatus("loaded"); } else if (!cancelled) setDemStatus("fallback"); })
+      .catch(() => { if (!cancelled) setDemStatus("fallback"); });
+    return () => { cancelled = true; };
   }, []);
-  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.11, 0]} receiveShadow><meshStandardMaterial color="#0b1b27" roughness={0.96} metalness={0.04} /></mesh>;
+  return <>
+    <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.11, 0]} receiveShadow><meshStandardMaterial color="#0b1b27" roughness={0.96} metalness={0.04} /></mesh>
+    <Html position={[-15, 0.8, 15]} center distanceFactor={18} style={{ pointerEvents: "none" }}>
+      <div className="scene-label">{demStatus === "loading" ? "TERRAIN · FETCHING COPERNICUS DEM" : demStatus === "loaded" ? "TERRAIN · COPERNICUS GLO-90 DEM" : "TERRAIN · PROCEDURAL FALLBACK"}</div>
+    </Html>
+  </>;
 }
 
 function CityAssets() {

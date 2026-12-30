@@ -243,13 +243,13 @@ function Vehicle({ route, offset, speed, color, mode, density, incidentMode }: {
     let next = proposed;
     if (hasJunctionAhead && current <= stopLine && proposed >= stopLine) {
       // Use the exact same phase calculation as the rendered signal head.
-      const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11) % 14;
+      const phase = (state.clock.elapsedTime + (vertical ? Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11 : Math.abs(nextJunction) * 0.19 + Math.abs(road) * 0.11)) % 14;
       const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
       const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
       const green = vertical ? northSouthGreen : eastWestGreen;
       if (!green) next = stopLine;
     } else if (hasJunctionAhead && current >= stopLine - 0.02 && current <= stopLine + 0.02) {
-      const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11) % 14;
+      const phase = (state.clock.elapsedTime + (vertical ? Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11 : Math.abs(nextJunction) * 0.19 + Math.abs(road) * 0.11)) % 14;
       const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
       const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
       const green = vertical ? northSouthGreen : eastWestGreen;

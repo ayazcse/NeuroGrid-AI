@@ -226,11 +226,18 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
 
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
-function signalGreens(x: number, z: number, mode: TrafficMode, elapsed: number) {
-  const phase = (elapsed + Math.abs(x) * 0.19 + Math.abs(z) * 0.11) % 14;
+function signalGreens(x: number, z: number, mode: TrafficMode, elapsed: number, density: number) {
+  // Synthetic directional demand varies by intersection and city-wide traffic load.
+  const corridorBias = (((Math.abs(x * 3 + z * 7) % 9) - 4) * 0.035);
+  const eastWestDemand = Math.max(0.2, Math.min(0.8, 0.5 + (density - 0.5) * 0.7 + corridorBias));
+  const eastWestGreenSeconds = 4.5 + eastWestDemand * 5;
+  const cycleSeconds = 14;
+  const phase = (elapsed + Math.abs(x) * 0.19 + Math.abs(z) * 0.11) % cycleSeconds;
   return {
-    eastWest: mode === "east-west" || (mode === "adaptive" && phase < 7),
-    northSouth: mode === "north-south" || (mode === "adaptive" && phase >= 7),
+    eastWest: mode === "east-west" || (mode === "adaptive" && phase < eastWestGreenSeconds),
+    northSouth: mode === "north-south" || (mode === "adaptive" && phase >= eastWestGreenSeconds),
+    eastWestGreenSeconds,
+    northSouthGreenSeconds: cycleSeconds - eastWestGreenSeconds,
   };
 }
 
@@ -254,7 +261,7 @@ function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incide
 
     // Shared, identical signal phase for the vehicle controller and rendered signal.
     if (hasJunctionAhead && current <= stopLine + 0.02) {
-      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime);
+      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime, density);
       const green = vertical ? greens.northSouth : greens.eastWest;
       if (!green) {
         const distanceToLine = Math.max(0, stopLine - current);
@@ -297,11 +304,11 @@ function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incide
   </group>;
 }
 
-function TrafficSignal({ x, z, mode }: { x: number; z: number; mode: TrafficMode }) {
+function TrafficSignal({ x, z, mode, density }: { x: number; z: number; mode: TrafficMode; density: number }) {
   const ewLight = useRef<THREE.MeshBasicMaterial>(null);
   const nsLight = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(state => {
-    const { eastWest, northSouth } = signalGreens(x, z, mode, state.clock.elapsedTime);
+    const { eastWest, northSouth } = signalGreens(x, z, mode, state.clock.elapsedTime, density);
     if (ewLight.current) ewLight.current.color.set(eastWest ? "#35d49b" : "#e65d62");
     if (nsLight.current) nsLight.current.color.set(northSouth ? "#35d49b" : "#e65d62");
   });
@@ -313,7 +320,7 @@ function TrafficSignal({ x, z, mode }: { x: number; z: number; mode: TrafficMode
   </group>;
 }
 
-function TrafficSignals({ mode, emergencyPriority }: { mode: TrafficMode; emergencyPriority: boolean }) {
+function TrafficSignals({ mode, emergencyPriority, density }: { mode: TrafficMode; emergencyPriority: boolean; density: number }) {
   const signals = [-20, -10, 0, 10, 20];
   return <group>{signals.flatMap(x => signals.map(z => {
     // Priority follows the ambulance corridor: eastbound on z=0,
@@ -323,7 +330,7 @@ function TrafficSignals({ mode, emergencyPriority }: { mode: TrafficMode; emerge
     const priorityMode: TrafficMode | null = emergencyPriority
       ? onEastboundLeg ? "east-west" : onHospitalApproach ? "north-south" : null
       : null;
-    return <TrafficSignal key={x + ":" + z} x={x} z={z} mode={priorityMode ?? mode} />;
+    return <TrafficSignal key={x + ":" + z} x={x} z={z} mode={priorityMode ?? mode} density={density} />;
   }))}</group>;
 }
 
@@ -770,7 +777,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />

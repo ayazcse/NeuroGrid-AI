@@ -77,19 +77,33 @@ def insert_telemetry_batch(*, tenant_id: str, records: list[dict]) -> list[int]:
     """Insert a batch in one transaction so partial sensor uploads are not exposed."""
     if not records:
         return []
+    if len(records) > 250:
+        raise ValueError("Batch limit is 250 records")
     if not initialize_storage():
         raise RuntimeError("DATABASE_URL is not configured")
     engine = _engine()
-    payload = [{**record, "tenant_id": tenant_id} for record in records]
+    columns = ("tenant_id", "district_id", "metric", "value", "unit", "observed_at", "source")
+    params = {}
+    value_rows = []
+    for index, record in enumerate(records):
+        placeholders = []
+        values = {"tenant_id": tenant_id, **record}
+        for column in columns:
+            parameter = f"{column}_{index}"
+            placeholders.append(f":{parameter}")
+            params[parameter] = values[column]
+        value_rows.append("(" + ", ".join(placeholders) + ")")
+    statement = text("""
+        INSERT INTO telemetry_records
+            (tenant_id, district_id, metric, value, unit, observed_at, source)
+        VALUES
+            """ + ", ".join(value_rows) + """
+        RETURNING id
+    """)
     with engine.begin() as conn:
-        result = conn.execute(text("""
-            INSERT INTO telemetry_records
-                (tenant_id, district_id, metric, value, unit, observed_at, source)
-            VALUES
-                (:tenant_id, :district_id, :metric, :value, :unit, :observed_at, :source)
-            RETURNING id
-        """), payload)
+        result = conn.execute(statement, params)
         return [int(row[0]) for row in result]
+
 
 
 def read_telemetry(*, tenant_id: str, district_id: str | None, metric: str | None, limit: int):

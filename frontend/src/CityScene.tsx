@@ -226,7 +226,7 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
 
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
-function Vehicle({ route, offset, speed, color, mode, density, emergencyStop, incidentMode }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; emergencyStop: boolean; incidentMode: EmergencyMode }) {
+function Vehicle({ route, offset, speed, color, mode, density, incidentMode }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; incidentMode: EmergencyMode }) {
   const ref = useRef<THREE.Group>(null);
   const progress = useRef((((offset % 44) + 44) % 44) - 22);
   useFrame((state, delta) => {
@@ -247,13 +247,13 @@ function Vehicle({ route, offset, speed, color, mode, density, emergencyStop, in
       const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
       const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
       const green = vertical ? northSouthGreen : eastWestGreen;
-      if (!green || emergencyStop) next = stopLine;
+      if (!green) next = stopLine;
     } else if (hasJunctionAhead && current >= stopLine - 0.02 && current <= stopLine + 0.02) {
       const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11) % 14;
       const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
       const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
       const green = vertical ? northSouthGreen : eastWestGreen;
-      if (!green || emergencyStop) next = stopLine;
+      if (!green) next = stopLine;
     }
     progress.current = next > 22 ? -22 + (next - 22) : next;
     const t = progress.current;
@@ -324,9 +324,9 @@ function EmergencyAmbulance({ active, path }: { active: boolean; path: GridPoint
   </group>;
 }
 
-function TrafficFleet({ mode, density, emergencyStop, incidentMode }: { mode: TrafficMode; density: number; emergencyStop: boolean; incidentMode: EmergencyMode }) {
+function TrafficFleet({ mode, density, incidentMode }: { mode: TrafficMode; density: number; incidentMode: EmergencyMode }) {
   const fleet = useMemo(() => Array.from({ length: 40 }, (_, i) => ({ route: i % 10, offset: i * 2.2, speed: 0.28 + (i % 5) * 0.055, color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5] })), []);
-  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} emergencyStop={emergencyStop} incidentMode={incidentMode} />)}</>;
+  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density}  incidentMode={incidentMode} />)}</>;
 }
 
 
@@ -736,7 +736,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity} emergencyStop={emergencyPriority} incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />

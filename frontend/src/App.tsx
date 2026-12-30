@@ -154,10 +154,10 @@ export default function App() {
         <button className="admin-pill"><span className="avatar">NG</span><span><b>Demo user</b><small>Preview workspace</small></span><ChevronDown size={14}/></button>
       </header>
       <div className="command-content">
-        {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost}/></> :
+        {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} apiStatus={apiStatus} storageStatus={storageStatus}/></> :
         <>
           <section className="command-hero">
-            <div className="command-heading"><div><div className="eyebrow"><span/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div><h1>Smart City Command Center</h1><p>Real-time monitoring, intelligent insights and predictive decisions for a smarter tomorrow.</p></div>
+            <div className="command-heading"><div><div className="eyebrow"><span/> NEUROGRID AI <i>•</i> CITY DIGITAL TWIN</div><h1>Smart City Command Center</h1><p>Demonstration telemetry, intelligent insights and planning tools for urban systems.</p></div>
               <div className="period-switch">{["1h","6h","24h","7d"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p}</button>)}</div>
             </div>
             <div className="city-stage">
@@ -166,7 +166,7 @@ export default function App() {
               <div className="stage-traffic-card"><b>Traffic flow</b><div className="mini-spark"><svg viewBox="0 0 160 42" preserveAspectRatio="none"><path d="M0 32 C18 29 17 17 33 24 S52 34 67 19 S86 26 103 12 S125 22 140 7 S153 14 160 3" fill="none" stroke="#20d7ed" strokeWidth="2.5"/></svg></div><strong>{format(apiSummary?.mobility_index ?? 68)}% <em>▲ 3.5%</em></strong></div>
               <div className="stage-district-tag tag-central"><CheckCircle2/><span><b>{zoneDistrict.name}</b><small>{Math.max(0,100-zoneDistrict.risk*2)}% <em>Healthy</em></small></span></div>
               <div className="stage-heatmap"><div><b>Risk heatmap</b><button className={heatmap?"toggle-on":"toggle-off"} onClick={()=>setHeatmap(v=>!v)}><i/></button></div><div className="heatmap-art"><span/><span/><span/><span/><span/><span/><span/><span/><span/></div></div>
-              <div className="stage-layers"><b>GIS layers</b>{([["buildings","Buildings"],["roads","Road network"],["green","Green spaces"],["flood","Flood risk"],["air","Air quality"],["sensors","Sensor network"]] as const).map(([key,label])=><button key={key} onClick={()=>setLayer(key)}><i className={layers[key]?"checked":""}>{layers[key]?"✓":""}</i>{label}</button>)}</div>
+              <div className="stage-layers"><b>GIS layers</b>{([["buildings","Buildings"],["roads","Road network"],["green","Green spaces"],["flood","District risk zones"],["air","Air quality"],["sensors","Sensor network"]] as const).map(([key,label])=><button key={key} onClick={()=>setLayer(key)}><i className={layers[key]?"checked":""}>{layers[key]?"✓":""}</i>{label}</button>)}</div>
             </div>
           </section>
           <section className="command-bottom-grid">

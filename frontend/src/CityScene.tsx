@@ -2,7 +2,8 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Html, Float, Stars, ContactShadows } from "@react-three/drei";
 import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import OSMContext from "./OSMContext";\nimport { CITY_CENTER, GEO_SCALE } from "./geoConfig";
+import OSMContext from "./OSMContext";
+import { CITY_CENTER, GEO_SCALE } from "./geoConfig";
 
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 

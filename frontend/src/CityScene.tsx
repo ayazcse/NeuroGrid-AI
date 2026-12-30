@@ -98,7 +98,8 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
   if (mode === "off") return null;
   const incident: [number, number, number] = mode === "fire" ? [0, .2, 0] : mode === "road" ? [-10, .2, 10] : [10, .2, 10];
   const routePoints: [number, number, number][] = mode === "fire"
-    ? [[0,.18,0],[-5,.18,0],[-10,.18,-5],[-15,.18,-10],[-16,.18,-16]]
+    ? [[0,.18,0],[5,.18,0],[10,.18,0],[15,.18,0],[20,.18,0],[20,.18,10]]
+    : mode === "road" ? [[-10,.18,10],[-10,.18,5],[-10,.18,0],[-5,.18,0],[0,.18,0]]
     : [[10,.18,10],[10,.18,5],[5,.18,0],[0,.18,-5],[-5,.18,-10],[-16,.18,-16]];
   return <group>
     <mesh ref={pulse} position={incident} rotation={[-Math.PI/2,0,0]}>
@@ -177,12 +178,12 @@ function TrafficSignal({ x, z, mode }: { x: number; z: number; mode: TrafficMode
 function TrafficSignals({ mode, emergencyPriority }: { mode: TrafficMode; emergencyPriority: boolean }) {
   const signals = [-20, -10, 0, 10, 20];
   return <group>{signals.flatMap(x => signals.map(z => {
-    // Priority is limited to junctions along the ambulance's illustrated route:
-    // westbound along z=0, then northbound near x=0.
-    const onWestboundLeg = z === 0 && x <= 0 && x >= -20;
-    const onNorthboundLeg = x === 0 && z >= 0 && z <= 20;
+    // Priority follows the ambulance corridor: eastbound on z=0,
+    // then northbound on x=20 toward the hospital.
+    const onEastboundLeg = z === 0 && x >= 0 && x <= 20;
+    const onHospitalApproach = x === 20 && z >= 0 && z <= 10;
     const priorityMode: TrafficMode | null = emergencyPriority
-      ? onAmbulanceCorridor ? "east-west" : null
+      ? onEastboundLeg ? "east-west" : onHospitalApproach ? "north-south" : null
       : null;
     return <TrafficSignal key={x + ":" + z} x={x} z={z} mode={priorityMode ?? mode} />;
   }))}</group>;
@@ -193,10 +194,10 @@ function EmergencyAmbulance({ active }: { active: boolean }) {
   useFrame(state => {
     if (!ref.current || !active) return;
     const t = state.clock.elapsedTime * .95;
-    const x = t < 8 ? -21 + t * 2.5 : -1;
-    const z = t < 8 ? 0 : Math.min(20, (t - 8) * 2.5);
+    const x = Math.min(20, -20 + t * 3.1);
+    const z = x < 20 ? 0 : Math.min(10, Math.max(0, (t - 40 / 3.1) * 3.1));
     ref.current.position.set(x, .22, z);
-    ref.current.rotation.y = t < 8 ? 0 : Math.PI / 2;
+    ref.current.rotation.y = x < 20 ? 0 : Math.PI / 2;
   });
   return <group ref={ref} position={[-21,.22,0]}>
     <mesh castShadow><boxGeometry args={[1.18,.42,.56]}/><meshStandardMaterial color="#f0f2ef" roughness={.38}/></mesh>

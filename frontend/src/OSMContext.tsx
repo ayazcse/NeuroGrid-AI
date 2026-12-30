@@ -1,0 +1,72 @@
+import { useEffect, useMemo, useState } from "react";
+import * as THREE from "three";
+
+type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };
+type OSMResponse = { elements: OSMElement[] };
+
+const CENTER = { lat: 28.6139, lon: 77.2090 }; // Configurable New Delhi sample area
+const RADIUS = 850;
+
+function project(lat: number, lon: number): [number, number] {
+  const x = (lon - CENTER.lon) * 111320 * Math.cos(CENTER.lat * Math.PI / 180);
+  const z = -(lat - CENTER.lat) * 110540;
+  return [x, z];
+}
+
+function OSMFeatures({ elements }: { elements: OSMElement[] }) {
+  const features = useMemo(() => elements.flatMap((el, index) => {
+    if (!el.geometry || el.geometry.length < 2) return [];
+    const coords = el.geometry.map(p => project(p.lat, p.lon));
+    if (el.tags?.building) {
+      if (coords.length < 4) return [];
+      const shape = new THREE.Shape();
+      shape.moveTo(coords[0][0], -coords[0][1]);
+      coords.slice(1).forEach(p => shape.lineTo(p[0], -p[1]));
+      shape.closePath();
+      const levels = Number(el.tags["building:levels"] || 3);
+      const height = Math.max(3, Math.min(65, Number(el.tags.height) || levels * 3.2));
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+      geometry.rotateX(-Math.PI / 2);
+      geometry.computeVertexNormals();
+      return [{ kind: "building" as const, geometry, color: index % 5 === 0 ? "#3c7184" : "#29495c", height }];
+    }
+    if (el.tags?.highway) {
+      const points = coords.map(([x, z]) => new THREE.Vector3(x, 0.12, z));
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      return [{ kind: "road" as const, geometry, color: ["motorway", "trunk", "primary"].includes(el.tags.highway) ? "#e2ba76" : "#6a8998" }];
+    }
+    return [];
+  }), [elements]);
+  return <group>
+    {features.map((f, i) => f.kind === "building"
+      ? <mesh key={i} geometry={f.geometry as THREE.ExtrudeGeometry} position={[0, 0.08, 0]} castShadow receiveShadow><meshStandardMaterial color={f.color} metalness={0.28} roughness={0.46} /></mesh>
+      : <line key={i} geometry={f.geometry as THREE.BufferGeometry}><lineBasicMaterial color={f.color} transparent opacity={0.72} /></line>)}
+  </group>;
+}
+
+export default function OSMContext({ enabled }: { enabled: boolean }) {
+  const [elements, setElements] = useState<OSMElement[]>([]);
+  const [status, setStatus] = useState("idle");
+  useEffect(() => {
+    if (!enabled || elements.length || status === "loading") return;
+    let cancelled = false;
+    const latDelta = RADIUS / 110540;
+    const lonDelta = RADIUS / (111320 * Math.cos(CENTER.lat * Math.PI / 180));
+    const bbox = [CENTER.lat - latDelta, CENTER.lon - lonDelta, CENTER.lat + latDelta, CENTER.lon + lonDelta].join(",");
+    const query = `[out:json][timeout:35];(way["building"](${bbox});way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|service)$"](${bbox}););out geom;`;
+    setStatus("loading");
+    fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "data=" + encodeURIComponent(query) })
+      .then(r => { if (!r.ok) throw new Error("OpenStreetMap service unavailable"); return r.json() as Promise<OSMResponse>; })
+      .then(data => { if (!cancelled) { setElements(data.elements || []); setStatus(data.elements?.length ? "loaded" : "empty"); } })
+      .catch(() => { if (!cancelled) setStatus("error"); });
+    return () => { cancelled = true; };
+  }, [enabled, elements.length, status]);
+  if (!enabled) return null;
+  return <group>
+    {elements.length > 0 && <OSMFeatures elements={elements} />}
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
+      <ringGeometry args={[RADIUS / 25, RADIUS / 25 + 0.035, 96]} />
+      <meshBasicMaterial color="#52d8e9" transparent opacity={0.6} />
+    </mesh>
+  </group>;
+}

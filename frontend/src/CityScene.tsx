@@ -132,7 +132,7 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
 
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
-function Vehicle({ route, offset, speed, color, mode, density }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number }) {
+function Vehicle({ route, offset, speed, color, mode, density, emergencyStop }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; emergencyStop: boolean }) {
   const ref = useRef<THREE.Group>(null);
   useFrame((state) => {
     if (!ref.current) return;
@@ -145,7 +145,9 @@ function Vehicle({ route, offset, speed, color, mode, density }: { route: number
     const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
     const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
     const green = vertical ? northSouthGreen : eastWestGreen;
-    const t = nearJunction && !green ? junction - 1.7 : raw;
+    // During an active emergency, normal vehicles stop at the next junction
+    // while the dedicated ambulance remains free to move.
+    const t = nearJunction && (!green || emergencyStop) ? junction - 1.7 : raw;
     ref.current.position.set(vertical ? road + (route % 4 === 1 ? 0.35 : -0.35) : t, 0.2, vertical ? t : road + (route % 4 === 1 ? -0.35 : 0.35));
     ref.current.rotation.y = vertical ? Math.PI / 2 : 0;
   });
@@ -193,9 +195,10 @@ function EmergencyAmbulance({ active }: { active: boolean }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(state => {
     if (!ref.current || !active) return;
-    const t = state.clock.elapsedTime * .95;
-    const x = Math.min(20, -20 + t * 3.1);
-    const z = x < 20 ? 0 : Math.min(10, Math.max(0, (t - 40 / 3.1) * 3.1));
+    // Complete a visible loop from the west edge to the hospital approach.
+    const distance = (state.clock.elapsedTime * 5.2) % 52;
+    const x = distance <= 40 ? -20 + distance : 20;
+    const z = distance <= 40 ? 0 : distance - 40;
     ref.current.position.set(x, .22, z);
     ref.current.rotation.y = x < 20 ? 0 : Math.PI / 2;
   });
@@ -208,9 +211,9 @@ function EmergencyAmbulance({ active }: { active: boolean }) {
   </group>;
 }
 
-function TrafficFleet({ mode, density }: { mode: TrafficMode; density: number }) {
+function TrafficFleet({ mode, density, emergencyStop }: { mode: TrafficMode; density: number; emergencyStop: boolean }) {
   const fleet = useMemo(() => Array.from({ length: 40 }, (_, i) => ({ route: i % 10, offset: i * 2.2, speed: 0.28 + (i % 5) * 0.055, color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5] })), []);
-  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} />)}</>;
+  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} emergencyStop={emergencyStop} />)}</>;
 }
 
 
@@ -576,7 +579,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
-      <button className={emergencyMode !== "off" ? "twin-control active" : "twin-control"} onClick={() => setEmergencyMode(m => m === "off" ? "fire" : m === "fire" ? "flood" : m === "flood" ? "evacuation" : m === "evacuation" ? "crowd" : m === "crowd" ? "road" : "off")}>⚠ Incident: {emergencyMode === "off" ? "OFF" : emergencyMode.toUpperCase()}</button>
+      {(["fire","flood","evacuation","crowd","road","off"] as EmergencyMode[]).map(mode => <button key={mode} className={emergencyMode === mode ? "twin-control active" : "twin-control"} onClick={() => setEmergencyMode(mode)}>{mode === "off" ? "Incident OFF" : mode.toUpperCase()}</button>)}
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
@@ -599,7 +602,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity} /><EmergencyAmbulance active={emergencyPriority} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity} emergencyStop={emergencyPriority} /><EmergencyAmbulance active={emergencyPriority} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}

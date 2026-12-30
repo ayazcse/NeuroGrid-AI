@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { CITY_CENTER, GEO_SCALE, MAP_RADIUS_METERS } from "./geoConfig";
 
 type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };
-type OSMResponse = { elements: OSMElement[] };
+type OSMResponse = { elements: OSMElement[] };\ntype OSMFeature = { kind: "building"; geometry: THREE.ExtrudeGeometry; color: string } | { kind: "road"; geometry: THREE.TubeGeometry; color: string };
 
 function project(lat: number, lon: number): [number, number] {
   const x = (lon - CITY_CENTER.lon) * 111320 * Math.cos(CITY_CENTER.lat * Math.PI / 180);
@@ -13,7 +13,7 @@ function project(lat: number, lon: number): [number, number] {
 }
 
 function OSMFeatures({ elements }: { elements: OSMElement[] }) {
-  const features = useMemo(() => elements.flatMap((el, index) => {
+  const features = useMemo<OSMFeature[]>(() => elements.flatMap((el, index): OSMFeature[] => {
     if (!el.geometry || el.geometry.length < 2) return [];
     const coords = el.geometry.map(p => project(p.lat, p.lon));
     if (el.tags?.building) {

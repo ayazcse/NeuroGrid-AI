@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Literal
 import math
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sklearn.ensemble import RandomForestRegressor
@@ -254,7 +254,7 @@ def district_risk_score(district_id: str):
 
 
 @app.post("/api/telemetry/ingest", status_code=201)
-def ingest_telemetry(request: TelemetryIngestRequest, _authorized: bool = __import__("fastapi").Depends(require_ingest_key)):
+def ingest_telemetry(request: TelemetryIngestRequest, _authorized: bool = Depends(require_ingest_key)):
     """Persist a customer or simulator measurement in PostgreSQL; requires X-API-Key."""
     if request.district_id not in {district["id"] for district in DISTRICTS}:
         raise HTTPException(status_code=404, detail="Unknown district")

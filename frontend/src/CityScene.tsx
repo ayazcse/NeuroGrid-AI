@@ -12,6 +12,27 @@ const windowMaterial = new THREE.MeshBasicMaterial({ color: "#8bdcf0", transpare
 const roofMaterial = new THREE.MeshStandardMaterial({ color: "#657783", roughness: 0.78 });
 
 function RoadNetwork() {
+  const roads = [-20,-10,0,10,20];
+  const width = (p:number) => p===0 ? 2.65 : Math.abs(p)===20 ? 1.9 : 1.48;
+  return <group>{roads.map(p=>{const w=width(p),edge=w/2+0.12;return <group key={p}>
+    <mesh position={[0,.025,p]} material={roadMaterial} receiveShadow><boxGeometry args={[48,.08,w]}/></mesh>
+    <mesh position={[p,.027,0]} material={roadMaterial} receiveShadow><boxGeometry args={[w,.08,48]}/></mesh>
+    {[-1,1].map(side=><group key={side}>
+      <mesh position={[0,.078,p+side*edge]} material={sidewalkMaterial}><boxGeometry args={[48,.045,.24]}/></mesh>
+      <mesh position={[p+side*edge,.078,0]} material={sidewalkMaterial}><boxGeometry args={[.24,.045,48]}/></mesh>
+    </group>)}
+    {Array.from({length:22},(_,i)=><mesh key={"h"+i} position={[-21+i*2,.078,p]}><boxGeometry args={[p===0?.95:.58,.012,.035]}/><meshBasicMaterial color={p===0?"#e4c77c":"#e7e0c9"}/></mesh>)}
+    {Array.from({length:22},(_,i)=><mesh key={"v"+i} position={[p,.078,-21+i*2]}><boxGeometry args={[.035,.012,p===0?.95:.58]}/><meshBasicMaterial color={p===0?"#e4c77c":"#e7e0c9"}/></mesh>)}
+    {p===0&&<><mesh position={[0,.078,0]}><boxGeometry args={[48,.012,.035]}/><meshBasicMaterial color="#e4c77c"/></mesh><mesh position={[0,.078,0]}><boxGeometry args={[.035,.012,48]}/><meshBasicMaterial color="#e4c77c"/></mesh></>}
+  </group>})}
+  {roads.flatMap(x=>roads.map(z=><group key={x+":"+z} position={[x,.087,z]}>
+    {Array.from({length:6},(_,i)=><mesh key={i} position={[-.82+i*.33,0,-1]}><boxGeometry args={[.2,.012,.42]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
+    {Array.from({length:6},(_,i)=><mesh key={"b"+i} position={[-.82+i*.33,0,1]}><boxGeometry args={[.2,.012,.42]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
+    {Array.from({length:6},(_,i)=><mesh key={"l"+i} position={[-1,0,-.82+i*.33]}><boxGeometry args={[.42,.012,.2]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
+    {Array.from({length:6},(_,i)=><mesh key={"r"+i} position={[1,0,-.82+i*.33]}><boxGeometry args={[.42,.012,.2]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
+  </group>))}
+  </group>;
+}
   const roads = [-20, -10, 0, 10, 20];
   return <group>
     {roads.map((p) => <group key={p}>
@@ -32,6 +53,32 @@ function RoadNetwork() {
 }
 
 function Building({ x, z, h, w, d, seed, selected, onClick }: { x: number; z: number; h: number; w: number; d: number; seed: number; selected: boolean; onClick: () => void }) {
+  const style=Math.abs(seed)%6;
+  const floors=Math.max(1,Math.floor(h/.62));
+  const tones=["#b8a18a","#879da4","#c5b79d","#627f89","#a58d78","#718b85"];
+  const tone=selected?"#c49a55":tones[style];
+  const roof=["#5a6670","#344d5b","#8a5f4e","#566b68","#6e777e","#987d62"][style];
+  const windows=Array.from({length:Math.min(floors,12)},(_,i)=>i);
+  const count=Math.max(2,Math.floor(w/.38));
+  return <group position={[x,.09,z]} onClick={e=>{e.stopPropagation();onClick();}}>
+    <mesh position={[0,h/2,0]} castShadow receiveShadow><boxGeometry args={[w,h,d]}/><meshStandardMaterial color={tone} roughness={style===3?.28:.72} metalness={style===3?.32:.04}/></mesh>
+    {windows.map(floor=><group key={floor} position={[0,.34+floor*.62,0]}>
+      {Array.from({length:count},(_,i)=><mesh key={i} position={[-w/2+.18+i*(w-.3)/Math.max(1,count-1),0,d/2+.008]}><planeGeometry args={[style===2?.2:.15,style===1?.28:.22]}/><meshBasicMaterial color={style===3?"#6fc5d4":"#a8d6dd"} transparent opacity={.8}/></mesh>)}
+      {Array.from({length:Math.max(2,Math.floor(d/.4))},(_,i)=><mesh key={"s"+i} position={[w/2+.008,0,-d/2+.2+i*(d-.3)/Math.max(1,Math.floor(d/.4)-1)]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[.15,.22]}/><meshBasicMaterial color="#a8d6dd" transparent opacity={.78}/></mesh>)}
+    </group>)}
+    {(style===0||style===4)&&windows.slice(1).map(floor=><group key={"balcony"+floor} position={[0,.28+floor*.62,d/2+.1]}>
+      <mesh><boxGeometry args={[w*.82,.055,.28]}/><meshStandardMaterial color="#d1d4ce"/></mesh>
+      <mesh position={[0,.12,-.1]}><boxGeometry args={[w*.82,.22,.035]}/><meshStandardMaterial color="#9daeb0" transparent opacity={.72}/></mesh>
+    </group>)}
+    {style===1&&<><mesh position={[0,.48,d/2+.045]}><boxGeometry args={[w*.82,.55,.08]}/><meshPhysicalMaterial color="#4a8391" roughness={.18}/></mesh><mesh position={[0,.88,d/2+.13]}><boxGeometry args={[w*.9,.12,.34]}/><meshStandardMaterial color="#d6a96d"/></mesh><mesh position={[0,1.18,d/2+.13]}><boxGeometry args={[w*.68,.035,.035]}/><meshBasicMaterial color="#f2e4c5"/></mesh></>}
+    {style===2&&<mesh position={[0,h+.18,0]} rotation={[0,Math.PI/4,0]}><coneGeometry args={[Math.max(w,d)*.78,.62,4]}/><meshStandardMaterial color={roof}/></mesh>}
+    {style===5&&<><mesh position={[0,h+.1,0]}><boxGeometry args={[w+.12,.18,d+.12]}/><meshStandardMaterial color={roof}/></mesh><mesh position={[0,h+.32,0]} rotation={[0,Math.PI/4,0]}><coneGeometry args={[Math.max(w,d)*.74,.55,4]}/><meshStandardMaterial color="#58666c"/></mesh></>}
+    {(style===0||style===3||style===4)&&<mesh position={[0,h+.08,0]}><boxGeometry args={[w+.12,.16,d+.12]}/><meshStandardMaterial color={roof}/></mesh>}
+    {style===3&&<mesh position={[0,h+.72,0]} castShadow><boxGeometry args={[w*.72,1.2,d*.72]}/><meshStandardMaterial color="#547b89" metalness={.28} roughness={.3}/></mesh>}
+    {style===0&&<mesh position={[w*.2,h+.3,-d*.2]}><cylinderGeometry args={[.12,.14,.42,10]}/><meshStandardMaterial color="#d3d8d4"/></mesh>}
+    {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
+  </group>;
+}
   const floors = Math.max(2, Math.floor(h / 0.58));
   const tone = ["#536c7a", "#3e596b", "#71818a", "#425d70", "#647783"][seed % 5];
   const windows = useMemo(() => Array.from({ length: Math.min(floors, 12) }, (_, i) => i), [floors]);
@@ -57,10 +104,13 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
         const seed = blockX * 137 + blockZ * 41 + row * 13 + col * 7 + 29;
         const x = bx + (col - 1) * 2.35 + Math.sin(seed) * 0.24;
         const z = bz + (row - 1) * 2.35 + Math.cos(seed) * 0.24;
-        const district = districts.reduce((best, d) => Math.hypot(d.x - x, d.z - z) < Math.hypot(best.x - x, best.z - z) ? d : best, districts[0]);
-        const centrality = Math.max(0, 1 - Math.hypot(x, z) / 30);
-        const h = 2.4 + ((seed * 17) % 29) / 5 + centrality * 3.8;
-        items.push({ x, z, h, w: 1.25 + (seed % 4) * 0.16, d: 1.25 + ((seed * 3) % 4) * 0.15, seed, district });
+        // Keep four corner plots clear for visible civic landmarks.
+        if (Math.abs(x)>15.7 && Math.abs(z)>15.7) continue;
+        const district = districts.reduce((best,d)=>Math.hypot(d.x-x,d.z-z)<Math.hypot(best.x-x,best.z-z)?d:best,districts[0]);
+        const centrality=Math.max(0,1-Math.hypot(x,z)/30);
+        const style=Math.abs(seed)%6;
+        const h=[2.4,3.2,2.1,5.2,3.8,2.8][style]+(Math.abs(seed*17)%18)/5+centrality*(style===3?4.2:1.6);
+        items.push({x,z,h,w:1.22+(Math.abs(seed*3)%5)*.13,d:1.2+(Math.abs(seed*7)%5)*.14,seed,district});
       }
     }));
     return items;
@@ -196,46 +246,84 @@ function DistrictOverlays({ districts, selectedId, onSelect, mode }: { districts
 type CityAsset = { id: string; name: string; category: string; status: string; description: string; metrics: [string, string][]; position: [number, number, number]; color: string };
 
 const extraAssets: CityAsset[] = [
-  { id: "school-east", name: "Riverside Public School", category: "Education campus", status: "Demo operational", description: "Illustrative school campus with academic block, courtyard and green perimeter.", metrics: [["Buildings", "3 blocks"], ["Campus", "1.8 ha"], ["Occupancy", "Demo data"]], position: [17.7, 0.08, -15.7], color: "#d9b36f" },
-  { id: "park-east", name: "Riverside Park", category: "Public green space", status: "Demo operational", description: "Neighbourhood park with walking paths, planted trees and seating.", metrics: [["Trees", "18"], ["Paths", "420 m"], ["Area", "0.9 ha"]], position: [17.6, 0.08, 14.9], color: "#46a77d" },
-  { id: "pond-west", name: "Community Pond", category: "Water feature", status: "Demo monitored", description: "Illustrative pond with planted edge and a short pedestrian path.", metrics: [["Water level", "1.4 m"], ["Quality index", "92 / 100"], ["Sensors", "2 demo"]], position: [-17.6, 0.08, 15.1], color: "#55b9d0" },
-  { id: "homes-west", name: "Garden Homes", category: "Residential cluster", status: "Demo occupied", description: "Low-rise residential homes with shared courtyard and planted frontage.", metrics: [["Homes", "6"], ["Floors", "2"], ["Occupancy", "Demo data"]], position: [-17.7, 0.08, -15.3], color: "#d1a16e" }
+  {id:"school-east",name:"Riverside Public School",category:"Education campus",status:"Demo operational",description:"Visible school campus with classroom wings, courtyard, playground and planted perimeter.",metrics:[["Campus blocks","3"],["Playground","Included"],["Occupancy","Demo data"]],position:[17.4,.08,-17.4],color:"#d9b36f"},
+  {id:"park-east",name:"Riverside Central Park",category:"Public green space",status:"Demo operational",description:"Neighbourhood park with lawn, loop paths, trees, benches, lights and children's play zone.",metrics:[["Tree clusters","12"],["Walking loop","420 m"],["Area","Demo model"]],position:[17.4,.08,17.4],color:"#46a77d"},
+  {id:"pond-west",name:"Community Lake Gardens",category:"Urban lake and promenade",status:"Demo monitored",description:"Landscaped water body with curved promenade, planted edges and seating.",metrics:[["Water level","Demo"],["Quality index","92 / 100"],["Monitoring","2 demo nodes"]],position:[-17.4,.08,17.4],color:"#55b9d0"},
+  {id:"homes-west",name:"Garden Homes Estate",category:"Residential neighbourhood",status:"Demo occupied",description:"Residential street with detached homes, driveways, boundary walls and front gardens.",metrics:[["Homes","3 visible"],["Building types","Detached"],["Occupancy","Demo data"]],position:[-17.4,.08,-17.4],color:"#d1a16e"}
 ];
 
-function SelectableCityAssets({ onInspect, selectedId }: { onInspect: (asset: CityAsset) => void; selectedId: string }) {
-  return <group>
-    {extraAssets.map((asset) => <group key={asset.id} position={asset.position} onClick={(e) => { e.stopPropagation(); onInspect(asset); }}>
-      <mesh position={[0, 0.16, 0]}><boxGeometry args={asset.id === "school-east" ? [2.9, 0.32, 2.4] : asset.id === "park-east" ? [3.0, 0.12, 2.7] : [2.7, 0.12, 2.4]} /><meshStandardMaterial color={asset.id === "pond-west" ? "#2e8296" : asset.id === "park-east" ? "#347454" : "#647b82"} roughness={0.82} /></mesh>
-      {asset.id === "school-east" && <group position={[0, 0.25, 0]}><mesh position={[0, 0.62, 0]} castShadow><boxGeometry args={[1.65, 1.15, 1.25]} /><meshStandardMaterial color="#b4a17c" /></mesh><mesh position={[0, 1.22, 0]}><boxGeometry args={[1.78, 0.12, 1.38]} /><meshStandardMaterial color="#536d7c" /></mesh></group>}
-      {asset.id === "homes-west" && [-0.65, 0.65].map((x) => <group key={x} position={[x, 0.24, 0]}><mesh position={[0, 0.48, 0]} castShadow><boxGeometry args={[0.78, 0.88, 1.05]} /><meshStandardMaterial color="#b68f70" /></mesh><mesh position={[0, 0.96, 0]}><coneGeometry args={[0.64, 0.42, 4]} /><meshStandardMaterial color="#526b70" /></mesh></group>)}
-      {asset.id === "park-east" && [-0.8, 0, 0.8].map((x, i) => <group key={x} position={[x, 0.18, i % 2 ? 0.6 : -0.6]}><mesh position={[0, 0.35, 0]}><cylinderGeometry args={[0.055, 0.075, 0.7, 7]} /><meshStandardMaterial color="#75563c" /></mesh><mesh position={[0, 0.82, 0]}><icosahedronGeometry args={[0.38, 1]} /><meshStandardMaterial color="#36966b" /></mesh></group>)}
-      {asset.id === "pond-west" && <mesh position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.92, 32]} /><meshPhysicalMaterial color="#45a8c0" roughness={0.18} metalness={0.18} clearcoat={0.8} /></mesh>}
-      {selectedId === asset.id && <mesh position={[0, 1.7, 0]}><torusGeometry args={[1.1, 0.035, 8, 32]} /><meshBasicMaterial color="#ffd27a" /></mesh>}
-      <Html position={[0, 2.0, 0]} center distanceFactor={18} style={{ pointerEvents: "none" }}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>
-    </group>)}
-  </group>;
+function TreeModel({position,scale=1}:{position:[number,number,number];scale?:number}){
+  return <group position={position} scale={scale}><mesh position={[0,.42,0]} castShadow><cylinderGeometry args={[.055,.085,.84,7]}/><meshStandardMaterial color="#76533a"/></mesh><mesh position={[0,1.12,0]} castShadow><icosahedronGeometry args={[.62,1]}/><meshStandardMaterial color="#367d59" roughness={.95}/></mesh><mesh position={[-.22,1,.12]}><icosahedronGeometry args={[.38,1]}/><meshStandardMaterial color="#438d62"/></mesh></group>;
+}
+function SelectableCityAssets({onInspect,selectedId}:{onInspect:(asset:CityAsset)=>void;selectedId:string}){
+ return <group>{extraAssets.map(asset=><group key={asset.id} position={asset.position} onClick={e=>{e.stopPropagation();onInspect(asset);}}>
+  {asset.id==="school-east"&&<group>
+   <mesh position={[0,.12,0]}><boxGeometry args={[5,.22,4.5]}/><meshStandardMaterial color="#77917d"/></mesh>
+   {[-1.35,1.35].map((x,i)=><group key={x} position={[x,.18,-.45]}><mesh position={[0,.72,0]} castShadow><boxGeometry args={[1.35,1.35,2.6]}/><meshStandardMaterial color={i?"#d1b68e":"#b9c4b5"}/></mesh><mesh position={[0,1.43,0]}><boxGeometry args={[1.48,.12,2.72]}/><meshStandardMaterial color={i?"#a45f4d":"#536f7b"}/></mesh>{[-.72,0,.72].map(wx=><mesh key={wx} position={[wx,.78,1.31]}><boxGeometry args={[.22,.34,.025]}/><meshBasicMaterial color="#8bd2df"/></mesh>)}</group>)}
+   <mesh position={[0,.48,1.48]}><boxGeometry args={[1.15,.62,.12]}/><meshStandardMaterial color="#d6c8a8"/></mesh><mesh position={[0,.98,1.55]}><boxGeometry args={[1.42,.08,.18]}/><meshStandardMaterial color="#d7a65f"/></mesh>
+   <mesh position={[0,.18,-1.72]}><boxGeometry args={[2,.12,.82]}/><meshStandardMaterial color="#3b875d"/></mesh>
+   {[-1.8,0,1.8].map(x=><TreeModel key={x} position={[x,.16,2]} scale={.62}/>)}
+  </group>}
+  {asset.id==="park-east"&&<group>
+   <mesh position={[0,.08,0]}><boxGeometry args={[5.2,.16,4.8]}/><meshStandardMaterial color="#397956" roughness={1}/></mesh>
+   <mesh position={[0,.18,0]}><boxGeometry args={[4.25,.035,.62]}/><meshStandardMaterial color="#c4b99b"/></mesh><mesh position={[0,.19,0]}><boxGeometry args={[.62,.035,3.9]}/><meshStandardMaterial color="#c4b99b"/></mesh>
+   {[-2,-.8,.8,2].map((x,i)=><TreeModel key={x} position={[x,.16,i%2?1.55:-1.55]} scale={.78}/>)}
+   {[-1.35,1.35].map(x=><group key={x} position={[x,.18,.85]}><mesh position={[0,.22,0]}><boxGeometry args={[.72,.08,.22]}/><meshStandardMaterial color="#8b6545"/></mesh><mesh position={[0,.38,-.08]}><boxGeometry args={[.72,.06,.06]}/><meshStandardMaterial color="#b48b5d"/></mesh></group>)}
+   <mesh position={[0,.32,-.7]}><boxGeometry args={[1,.1,.58]}/><meshStandardMaterial color="#d2a85f"/></mesh>
+  </group>}
+  {asset.id==="pond-west"&&<group>
+   <mesh position={[0,.08,0]}><boxGeometry args={[5,.15,4.6]}/><meshStandardMaterial color="#4b765d"/></mesh>
+   <mesh position={[0,.18,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[1.72,48]}/><meshPhysicalMaterial color="#2686a0" roughness={.16} metalness={.18} clearcoat={.9}/></mesh>
+   <mesh position={[0,.2,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[1.78,2,48]}/><meshStandardMaterial color="#c6b68d"/></mesh>
+   {[-2,2].map(x=><TreeModel key={x} position={[x,.16,-1.5]} scale={.72}/>)}{Array.from({length:8},(_,i)=><mesh key={i} position={[Math.cos(i*Math.PI/4)*1.9,.35,Math.sin(i*Math.PI/4)*1.9]}><cylinderGeometry args={[.025,.04,.35,5]}/><meshStandardMaterial color="#8d9c60"/></mesh>)}
+  </group>}
+  {asset.id==="homes-west"&&<group>
+   <mesh position={[0,.08,0]}><boxGeometry args={[5.2,.16,4.8]}/><meshStandardMaterial color="#8a9a79"/></mesh>
+   {[-1.7,0,1.7].map((x,i)=><group key={x} position={[x,.17,i===1?.35:-.55]}>
+    <mesh position={[0,.52,0]} castShadow><boxGeometry args={[1.28,.95,1.35]}/><meshStandardMaterial color={["#c9b08d","#b7c0b0","#d2a17e"][i]}/></mesh>
+    <mesh position={[0,1.08,0]} rotation={[0,Math.PI/4,0]}><coneGeometry args={[.98,.62,4]}/><meshStandardMaterial color={["#8b5548","#526d78","#6b5149"][i]}/></mesh>
+    <mesh position={[0,.45,.69]}><boxGeometry args={[.3,.42,.035]}/><meshStandardMaterial color="#52798a"/></mesh><mesh position={[.38,.52,.7]}><boxGeometry args={[.28,.26,.035]}/><meshBasicMaterial color="#a8d9df"/></mesh>
+    <mesh position={[0,.12,1]}><boxGeometry args={[1.2,.08,.55]}/><meshStandardMaterial color="#b9b4a2"/></mesh>
+   </group>)}{[-2.3,2.3].map(x=><TreeModel key={x} position={[x,.16,1.65]} scale={.58}/>)}
+  </group>}
+  {selectedId===asset.id&&<mesh position={[0,2.5,0]}><torusGeometry args={[2.5,.035,8,48]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
+  <Html position={[0,3.2,0]} center distanceFactor={20} style={{pointerEvents:"none"}}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>
+ </group>)}</group>;
 }
 
-function AnimatedPeopleAndCycles() {
-  const walkers = useRef<(THREE.Group | null)[]>([]);
-  const riders = useRef<(THREE.Group | null)[]>([]);
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    walkers.current.forEach((g, i) => { if (g) { const a = t * 0.22 + i * 2.1; g.position.set(-16 + Math.sin(a) * 1.1, 0.13, 14 + Math.cos(a) * 0.8); g.rotation.y = a; } });
-    riders.current.forEach((g, i) => { if (g) { const x = ((t * 1.3 + i * 5) % 42) - 21; g.position.set(x, 0.16, i % 2 ? -10.35 : 10.35); g.rotation.y = 0; } });
+function AnimatedPeopleAndCycles(){
+ const walkers=useRef<(THREE.Group|null)[]>([]),riders=useRef<(THREE.Group|null)[]>([]);
+ useFrame(state=>{
+  const t=state.clock.elapsedTime;
+  walkers.current.forEach((g,i)=>{if(!g)return;const lane=Math.floor(i/2),dir=i%2?-1:1;
+   if(lane<5){const x=(((t*.72+lane*5.7)%42)-21)*dir;g.position.set(x,.13,-20+lane*10+(dir>0?1.08:-1.08));g.rotation.y=dir>0?Math.PI/2:-Math.PI/2;}
+   else{const z=(((t*.68+(lane-5)*7)%42)-21)*dir;g.position.set(-20+(lane-5)*10+(dir>0?1.08:-1.08),.13,z);g.rotation.y=dir>0?0:Math.PI;}
+   const swing=Math.sin(t*5+i)*.22;if(g.children[1])g.children[1].rotation.z=swing;if(g.children[2])g.children[2].rotation.z=-swing;
   });
-  return <group>
-    {[0,1,2,3].map(i => <group key={"walker"+i} ref={el => { walkers.current[i] = el; }}><mesh position={[0,0.2,0]}><capsuleGeometry args={[0.07,0.27,3,6]} /><meshStandardMaterial color={i%2 ? "#e4b27b" : "#d5e6ed"} /></mesh><mesh position={[0,0.43,0]}><sphereGeometry args={[0.085,8,8]} /><meshStandardMaterial color="#c99b79" /></mesh></group>)}
-    {[0,1].map(i => <group key={"rider"+i} ref={el => { riders.current[i] = el; }}><mesh position={[0,0.22,0]}><torusGeometry args={[0.19,0.025,6,16]} /><meshStandardMaterial color="#b8cbd2" /></mesh><mesh position={[0,0.42,0]}><capsuleGeometry args={[0.055,0.2,3,6]} /><meshStandardMaterial color="#4bc0d0" /></mesh></group>)}
-  </group>;
+  riders.current.forEach((g,i)=>{if(g){g.position.set(((t*1.05+i*13)%44)-22,.13,i%2?-11.08:11.08);g.rotation.y=i%2?Math.PI:0;}});
+ });
+ return <group>
+  {Array.from({length:10},(_,i)=><group key={"walker"+i} ref={el=>{walkers.current[i]=el;}}>
+   <mesh position={[0,.38,0]} castShadow><capsuleGeometry args={[.105,.34,4,8]}/><meshStandardMaterial color={["#d7e4e7","#d4a06d","#4d8fa1","#c8c6b8","#b66c5d"][i%5]}/></mesh>
+   <mesh position={[0,.72,0]}><sphereGeometry args={[.105,12,10]}/><meshStandardMaterial color="#c99575"/></mesh>
+   <mesh position={[-.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color="#c99575"/></mesh>
+   <mesh position={[.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color="#c99575"/></mesh>
+  </group>)}
+  {Array.from({length:3},(_,i)=><group key={"cycle"+i} ref={el=>{riders.current[i]=el;}}>
+   {[-.28,.28].map(x=><mesh key={x} position={[x,.2,0]} rotation={[0,Math.PI/2,0]}><torusGeometry args={[.19,.025,6,18]}/><meshStandardMaterial color="#c5d5d8"/></mesh>)}
+   <mesh position={[0,.34,0]}><boxGeometry args={[.58,.035,.035]}/><meshStandardMaterial color="#e0ad5d"/></mesh>
+   <mesh position={[0,.48,0]}><capsuleGeometry args={[.055,.2,3,6]}/><meshStandardMaterial color="#39b9ca"/></mesh><mesh position={[0,.64,0]}><sphereGeometry args={[.075,10,8]}/><meshStandardMaterial color="#c99575"/></mesh>
+  </group>)}
+ </group>;
 }
-
-function DeliveryTrucks() {
-  return <group>{[0,1].map((i) => <group key={i} position={[-18 + i * 36, 0.22, i ? -10.35 : 10.35]} rotation={[0, i ? Math.PI : 0, 0]}>
-    <mesh><boxGeometry args={[1.25,0.42,0.52]} /><meshStandardMaterial color="#d6e0e2" metalness={0.2} roughness={0.45} /></mesh>
-    <mesh position={[0.52,0.02,0]}><boxGeometry args={[0.36,0.34,0.5]} /><meshStandardMaterial color="#399db5" /></mesh>
-    {[-0.38,0.38].map(x=>[-0.22,0.22].map(z=><mesh key={x+":"+z} position={[x,-0.23,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[0.1,0.1,0.06,10]} /><meshStandardMaterial color="#151d23" /></mesh>))}
-  </group>)}</group>;
+function DeliveryTrucks(){
+ const trucks=useRef<(THREE.Group|null)[]>([]);
+ useFrame(state=>trucks.current.forEach((g,i)=>{if(g){g.position.set(((state.clock.elapsedTime*.48+i*23)%44)-22,.22,i===0?1:-1);g.rotation.y=i===0?0:Math.PI;}}));
+ return <group>{[0,1].map(i=><group key={i} ref={el=>{trucks.current[i]=el;}}>
+  <mesh castShadow><boxGeometry args={[1.35,.48,.58]}/><meshStandardMaterial color={i?"#e0e4dc":"#d4e0e2"}/></mesh>
+  <mesh position={[.57,.04,0]}><boxGeometry args={[.38,.38,.55]}/><meshStandardMaterial color={i?"#d49c56":"#399db5"}/></mesh>
+  {[-.42,.42].map(x=>[-.25,.25].map(z=><mesh key={x+":"+z} position={[x,-.24,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.11,.11,.07,12]}/><meshStandardMaterial color="#151d23"/></mesh>))}
+ </group>)}</group>;
 }
 
 function Terrain() {
@@ -284,7 +372,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">3D URBAN MODEL · 144 BUILDINGS · 28 VEHICLES · GIS OVERLAY</span>
+      <span className="twin-quality">MIXED-USE CITY · CIVIC SPACES · ACTIVE STREETS · GIS</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 38 }} shadows dpr={[1, 1.35]} gl={{ antialias: true, powerPreference: "high-performance" }}>

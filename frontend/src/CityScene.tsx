@@ -1,77 +1,160 @@
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Float, Html } from "@react-three/drei";
-import { useMemo } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { OrbitControls, Html, Float, Stars, ContactShadows } from "@react-three/drei";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 
-type District = { id: string; name: string; risk: number; color: string; x: number; z: number };
+type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 
-function Building({ x, z, h, color, onClick }: { x: number; z: number; h: number; color: string; onClick: () => void }) {
-  return (
-    <mesh position={[x, h / 2, z]} castShadow receiveShadow onClick={(e) => { e.stopPropagation(); onClick(); }}>
-      <boxGeometry args={[0.72, h, 0.72]} />
-      <meshStandardMaterial color={color} metalness={0.28} roughness={0.48} emissive={color} emissiveIntensity={0.12} />
-      <mesh position={[0, 0, 0.366]}>
-        <planeGeometry args={[0.48, h * 0.78]} />
-        <meshBasicMaterial color="#8cecff" transparent opacity={0.16} />
-      </mesh>
-    </mesh>
-  );
-}
+const roadMat = new THREE.MeshStandardMaterial({ color: "#172b38", roughness: 0.92 });
+const laneMat = new THREE.MeshBasicMaterial({ color: "#8ba9ad", transparent: true, opacity: 0.48 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: "#183e52", metalness: 0.55, roughness: 0.22, clearcoat: 0.8 });
+const windowMat = new THREE.MeshBasicMaterial({ color: "#75d9ed", transparent: true, opacity: 0.72 });
 
-function DistrictGroup({ district, selected, onSelect }: { district: District; selected: boolean; onSelect: () => void }) {
-  const buildings = useMemo(() => Array.from({ length: 13 }, (_, i) => ({
-    x: district.x + ((i % 4) - 1.5) * 1.05,
-    z: district.z + (Math.floor(i / 4) - 1) * 1.12,
-    h: 0.8 + ((i * 7 + district.risk * 3) % 13) / 5
-  })), [district]);
-  const glow = selected ? "#f4c76b" : district.color;
-  return <group>
-    <mesh position={[district.x, 0.025, district.z]} rotation={[-Math.PI / 2, 0, 0]} onClick={onSelect}>
-      <planeGeometry args={[5.3, 5.3]} />
-      <meshBasicMaterial color={glow} transparent opacity={selected ? 0.16 : 0.055} side={THREE.DoubleSide} />
-    </mesh>
-    {buildings.map((b, i) => <Building key={i} {...b} color={selected ? "#8bdff0" : district.color} onClick={onSelect} />)}
-    <Html position={[district.x, 4.6, district.z]} center distanceFactor={13} style={{ pointerEvents: "none" }}>
-      <div className="scene-label">{district.name.toUpperCase()}</div>
-    </Html>
-    <mesh position={[district.x, 0.07, district.z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[2.9, 3.02, 64]} />
-      <meshBasicMaterial color={glow} transparent opacity={0.75} />
-    </mesh>
+function Road({ x, z, length, horizontal = true, width = 1.15 }: { x: number; z: number; length: number; horizontal?: boolean; width?: number }) {
+  return <group position={[x, 0.025, z]} rotation={[0, horizontal ? 0 : Math.PI / 2, 0]}>
+    <mesh material={roadMat} receiveShadow><boxGeometry args={[length, 0.055, width]} /></mesh>
+    <mesh position={[0, 0.031, 0]}><boxGeometry args={[length, 0.012, 0.025]} /><primitive object={laneMat} attach="material" /></mesh>
+    {Array.from({ length: Math.floor(length / 1.5) }, (_, i) => <mesh key={i} position={[-length / 2 + 0.65 + i * 1.5, 0.036, width * 0.31]}><boxGeometry args={[0.55, 0.012, 0.025]} /><meshBasicMaterial color="#d7c991" /></mesh>)}
+    {Array.from({ length: Math.floor(length / 1.5) }, (_, i) => <mesh key={i} position={[-length / 2 + 0.65 + i * 1.5, 0.036, -width * 0.31]}><boxGeometry args={[0.55, 0.012, 0.025]} /><meshBasicMaterial color="#d7c991" /></mesh>)}
   </group>;
 }
 
+function Building({ x, z, h, w, d, selected, onClick, seed }: { x: number; z: number; h: number; w: number; d: number; selected: boolean; onClick: () => void; seed: number }) {
+  const floors = Math.max(2, Math.floor(h / 0.42));
+  const windows = useMemo(() => Array.from({ length: floors * 2 }, (_, i) => ({
+    y: 0.35 + Math.floor(i / 2) * 0.4,
+    side: i % 2,
+    lit: (i * 7 + seed) % 5 !== 0
+  })), [floors, seed]);
+  return <group position={[x, 0, z]} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+    <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+      <boxGeometry args={[w, h, d]} />
+      <meshPhysicalMaterial color={selected ? "#277d91" : seed % 3 === 0 ? "#29495a" : "#203c4d"} metalness={0.45} roughness={0.3} clearcoat={0.65} />
+    </mesh>
+    <mesh position={[0, h + 0.035, 0]} castShadow><boxGeometry args={[w + 0.12, 0.08, d + 0.12]} /><meshStandardMaterial color="#426579" metalness={0.5} roughness={0.35} /></mesh>
+    {windows.map((win, i) => <mesh key={i} position={[win.side === 0 ? w / 2 + 0.006 : -w / 2 - 0.006, win.y, 0]}><planeGeometry args={[d * 0.67, 0.19]} /><primitive object={win.lit ? windowMat : glassMat} attach="material" /></mesh>)}
+    <mesh position={[0, h + 0.2, 0]}><cylinderGeometry args={[0.025, 0.025, 0.3, 8]} /><meshBasicMaterial color={selected ? "#f2c56c" : "#45cce0"} /></mesh>
+    {selected && <mesh position={[0, h + 0.08, 0]}><torusGeometry args={[Math.max(w, d) * 0.7, 0.025, 8, 32]} /><meshBasicMaterial color="#f2c56c" /></mesh>}
+  </group>;
+}
+
+function Tree({ x, z, scale = 1 }: { x: number; z: number; scale?: number }) {
+  return <group position={[x, 0, z]} scale={scale}>
+    <mesh position={[0, 0.28, 0]} castShadow><cylinderGeometry args={[0.055, 0.09, 0.56, 7]} /><meshStandardMaterial color="#70533e" /></mesh>
+    <mesh position={[0, 0.82, 0]} castShadow><icosahedronGeometry args={[0.48, 1]} /><meshStandardMaterial color="#1d806e" roughness={0.9} /></mesh>
+    <mesh position={[0.18, 1.02, 0.08]}><icosahedronGeometry args={[0.27, 1]} /><meshStandardMaterial color="#2a9a7a" roughness={0.9} /></mesh>
+  </group>;
+}
+
+function StreetLight({ x, z }: { x: number; z: number }) {
+  return <group position={[x, 0, z]}>
+    <mesh position={[0, 1.05, 0]}><cylinderGeometry args={[0.025, 0.045, 2.1, 7]} /><meshStandardMaterial color="#718b98" metalness={0.75} /></mesh>
+    <mesh position={[0.13, 2.08, 0]} rotation={[0, 0, -0.2]}><boxGeometry args={[0.34, 0.06, 0.09]} /><meshBasicMaterial color="#f5d99b" /></mesh>
+    <pointLight position={[0.13, 2.02, 0]} color="#f2d8a2" intensity={0.32} distance={3} />
+  </group>;
+}
+
+function Vehicle({ lane, offset, speed, color, horizontal = true }: { lane: number; offset: number; speed: number; color: string; horizontal?: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((state, delta) => {
+    if (!ref.current) return;
+    const t = (state.clock.elapsedTime * speed + offset) % 32 - 16;
+    ref.current.position.set(horizontal ? t : lane, 0.19, horizontal ? lane : t);
+    ref.current.rotation.y = horizontal ? 0 : Math.PI / 2;
+  });
+  return <group ref={ref}>
+    <mesh castShadow><boxGeometry args={[0.62, 0.2, 0.31]} /><meshStandardMaterial color={color} metalness={0.5} roughness={0.28} /></mesh>
+    <mesh position={[0, 0.13, 0]}><boxGeometry args={[0.32, 0.12, 0.27]} /><meshPhysicalMaterial color="#a7dce5" metalness={0.45} roughness={0.16} /></mesh>
+    <mesh position={[0.29, 0.015, 0.1]}><boxGeometry args={[0.025, 0.06, 0.05]} /><meshBasicMaterial color="#fff0c3" /></mesh>
+    <mesh position={[0.29, 0.015, -0.1]}><boxGeometry args={[0.025, 0.06, 0.05]} /><meshBasicMaterial color="#fff0c3" /></mesh>
+  </group>;
+}
+
+function TrafficFleet() {
+  const cars = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
+    lane: (i % 3 - 1) * 0.28 + (Math.floor(i / 3) % 2 ? 4 : -4),
+    offset: i * 1.8,
+    speed: 0.32 + (i % 4) * 0.07,
+    color: ["#37b8d0", "#d9a75d", "#a6bac6", "#5b83b4"][i % 4],
+    horizontal: Math.floor(i / 3) % 2 === 0
+  })), []);
+  return <>{cars.map((car, i) => <Vehicle key={i} {...car} />)}</>;
+}
+
+function District({ district, selected, onSelect, heatmap }: { district: District; selected: boolean; onSelect: () => void; heatmap: boolean }) {
+  const buildings = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
+    x: district.x + ((i % 5) - 2) * 0.88,
+    z: district.z + (Math.floor(i / 5) - 2) * 0.9,
+    h: 0.9 + ((i * 13 + district.risk * 5) % 17) / 4,
+    w: 0.48 + (i % 3) * 0.1,
+    d: 0.48 + ((i + 1) % 3) * 0.1
+  })), [district]);
+  const accent = selected ? "#f3c36a" : district.color;
+  return <group>
+    <mesh position={[district.x, 0.014, district.z]} rotation={[-Math.PI / 2, 0, 0]} onClick={onSelect}>
+      <planeGeometry args={[5.7, 5.7]} />
+      <meshBasicMaterial color={heatmap ? district.risk >= 4 ? "#ef775f" : "#32c5d9" : accent} transparent opacity={heatmap ? 0.19 : selected ? 0.14 : 0.035} side={THREE.DoubleSide} />
+    </mesh>
+    {buildings.map((b, i) => <Building key={i} {...b} selected={selected} seed={i + district.risk} onClick={onSelect} />)}
+    <mesh position={[district.x, 0.065, district.z]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[3.05, 3.11, 72]} /><meshBasicMaterial color={accent} transparent opacity={selected ? 0.95 : 0.4} /></mesh>
+    <Html position={[district.x, 5.1, district.z]} center distanceFactor={13} style={{ pointerEvents: "none" }}>
+      <div className="scene-label">{district.name.toUpperCase()} · {district.risk}/5</div>
+    </Html>
+  </group>;
+}
+
+function CityAssets() {
+  const trees = useMemo(() => Array.from({ length: 34 }, (_, i) => ({
+    x: ((i * 7) % 30) - 15,
+    z: ((i * 11) % 30) - 15
+  })).filter(p => Math.abs(p.x) > 6 && Math.abs(p.z) > 6), []);
+  return <>
+    {trees.map((p, i) => <Tree key={i} x={p.x} z={p.z} scale={0.72 + (i % 4) * 0.12} />)}
+    {Array.from({ length: 10 }, (_, i) => <StreetLight key={i} x={-13 + i * 2.8} z={-1.05} />)}
+    <group position={[-13, 0.04, 11]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[5.2, 3.8]} /><meshStandardMaterial color="#164b4b" roughness={0.2} metalness={0.2} /></mesh>
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[4.8, 3.4]} /><meshPhysicalMaterial color="#167b9a" roughness={0.12} metalness={0.55} transparent opacity={0.8} /></mesh>
+      {Array.from({ length: 8 }, (_, i) => <Tree key={i} x={-2.2 + (i % 4) * 1.45} z={-1.6 + Math.floor(i / 4) * 3.1} scale={0.8} />)}
+    </group>
+    <group position={[13, 0.12, -11]}>
+      <mesh position={[0, 0.3, 0]}><boxGeometry args={[8, 0.45, 1.5]} /><meshStandardMaterial color="#526b7b" metalness={0.65} roughness={0.4} /></mesh>
+      {Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[-3.5 + i * 0.88, 0.05, 0]}><cylinderGeometry args={[0.07, 0.07, 0.6, 8]} /><meshStandardMaterial color="#708997" /></mesh>)}
+    </group>
+  </>;
+}
+
 export default function CityScene({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
+  const [heatmap, setHeatmap] = useMemo(() => [false, () => {}] as const, []);
   return <div className="city-canvas">
-    <Canvas camera={{ position: [15, 17, 19], fov: 42 }} shadows dpr={[1, 1.7]}>
-      <color attach="background" args={["#071321"]} />
-      <fog attach="fog" args={["#071321", 24, 48]} />
-      <ambientLight intensity={1.05} />
-      <directionalLight position={[10, 18, 8]} intensity={2.1} castShadow />
-      <pointLight position={[-12, 8, -10]} intensity={90} color="#18bde0" distance={30} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} receiveShadow>
-        <planeGeometry args={[42, 42]} />
-        <meshStandardMaterial color="#0b1d2b" roughness={0.92} />
-      </mesh>
-      {Array.from({ length: 17 }, (_, i) => <group key={i}>
-        <mesh position={[-16 + i * 2, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.035, 36]} />
-          <meshBasicMaterial color="#1d5060" transparent opacity={0.4} />
-        </mesh>
-        <mesh position={[0, 0.016, -16 + i * 2]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[36, 0.035]} />
-          <meshBasicMaterial color="#1d5060" transparent opacity={0.4} />
-        </mesh>
+    <Canvas camera={{ position: [20, 22, 23], fov: 39 }} shadows dpr={[1, 1.7]} gl={{ antialias: true, powerPreference: "high-performance" }}>
+      <color attach="background" args={["#06111d"]} />
+      <fog attach="fog" args={["#06111d", 32, 66]} />
+      <ambientLight intensity={0.65} />
+      <hemisphereLight args={["#9ed9ed", "#14212a", 1.05]} />
+      <directionalLight position={[12, 22, 9]} intensity={2.2} castShadow shadow-mapSize={[2048, 2048]} />
+      <pointLight position={[-13, 8, -13]} intensity={65} color="#18bde0" distance={34} />
+      <pointLight position={[13, 6, 12]} intensity={42} color="#e0a85c" distance={25} />
+      <Stars radius={85} depth={35} count={900} factor={3} saturation={0.15} fade speed={0.25} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow><planeGeometry args={[48, 48]} /><meshStandardMaterial color="#0b1b27" roughness={0.95} /></mesh>
+      {Array.from({ length: 19 }, (_, i) => <group key={i}>
+        <mesh position={[-18 + i * 2, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[0.025, 42]} /><meshBasicMaterial color="#1b4654" transparent opacity={0.3} /></mesh>
+        <mesh position={[0, 0.007, -18 + i * 2]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[42, 0.025]} /><meshBasicMaterial color="#1b4654" transparent opacity={0.3} /></mesh>
       </group>)}
-      {districts.map(d => <DistrictGroup key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} />)}
-      <Float speed={1.2} rotationIntensity={0.08} floatIntensity={0.12}>
-        <mesh position={[0, 0.35, 0]}>
-          <torusGeometry args={[0.55, 0.035, 8, 48]} />
-          <meshBasicMaterial color="#44e5f5" />
-        </mesh>
+      <Road x={0} z={0} length={40} horizontal />
+      <Road x={0} z={0} length={40} horizontal={false} />
+      <Road x={0} z={-8} length={38} horizontal />
+      <Road x={0} z={8} length={38} horizontal />
+      <Road x={-8} z={0} length={38} horizontal={false} />
+      <Road x={8} z={0} length={38} horizontal={false} />
+      <CityAssets />
+      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} />)}
+      <TrafficFleet />
+      <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.08}>
+        <mesh position={[0, 0.55, 0]}><torusGeometry args={[0.7, 0.025, 8, 64]} /><meshBasicMaterial color="#48d8e8" /></mesh>
       </Float>
-      <OrbitControls enableDamping minDistance={10} maxDistance={34} maxPolarAngle={Math.PI / 2.05} />
+      <ContactShadows position={[0, -0.06, 0]} opacity={0.28} scale={48} blur={2.8} far={12} />
+      <OrbitControls makeDefault enableDamping dampingFactor={0.07} minDistance={9} maxDistance={48} maxPolarAngle={Math.PI / 2.08} />
     </Canvas>
-    <div className="scene-legend"><span><i className="dot cyan" /> Operational zone</span><span><i className="dot amber" /> Selected district</span><span>Drag to orbit · Scroll to zoom</span></div>
+    <div className="scene-legend"><span><i className="dot cyan" /> City infrastructure</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select a building</span></div>
   </div>;
 }

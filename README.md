@@ -17,7 +17,7 @@ The hosted experience is a demonstration environment; telemetry and model traini
 
 
 ## Advanced 3D / GIS layer
-- Clean, planned street grid with 13 selectable building/home assets, a school campus, two parks, a pond, trees, sidewalks, lighting and street furniture. Animated demo activity includes 8 passenger cars, 2 delivery trucks, 3 cyclists and 5 pedestrians.
+- Clean, planned street grid with selectable building/home assets, a school campus, mosque, Hindu temple, church, two parks, a pond, trees, sidewalks, lighting and street furniture. Animated demo activity includes passenger cars, delivery trucks, cyclists, diverse residents and schoolchildren in uniforms. People are illustrative 3D figures; appearance is not used to infer religious identity.
 - Full-screen 3D inspection mode with orbit/zoom controls, selectable buildings, homes, school, parks, pond, vehicles, bicycles and pedestrians. Selecting an asset opens a contextual detail panel; all asset metrics and moving entities are illustrative demo values, not live municipal telemetry.
 - Toggleable OpenStreetMap context layer: fetches building footprints and selected road classes for an approximately 850 m sample area around the configured sample centre (default: New Delhi). District air-quality and water-stress overlays use illustrative district reference values, not live sensor readings.
 - OSM building heights use `height` / `building:levels` tags when present, with a documented visual fallback.

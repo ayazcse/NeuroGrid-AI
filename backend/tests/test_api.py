@@ -308,3 +308,76 @@ def test_security_headers_are_applied_to_api_responses():
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "geolocation=()" in response.headers["permissions-policy"]
+
+
+
+def test_analytics_insights_returns_descriptive_statistics():
+    response = client.get("/api/analytics/insights?points=24")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["sample_count"] == 24
+    assert payload["data_mode"] == "synthetic_demo"
+    traffic = payload["metrics"]["traffic_index"]
+    assert traffic["count"] == 24
+    assert traffic["minimum"] <= traffic["median"] <= traffic["maximum"]
+    assert traffic["std_dev"] >= 0
+    assert traffic["trend"] in {"rising", "falling", "stable"}
+
+
+def test_analytics_csv_export_has_download_headers_and_demo_label():
+    response = client.get("/api/analytics/export.csv?points=12")
+    assert response.status_code == 200
+    assert "text/csv" in response.headers["content-type"]
+    assert "attachment;" in response.headers["content-disposition"]
+    lines = response.text.strip().splitlines()
+    assert len(lines) == 13
+    assert "data_mode" in lines[0]
+    assert all("synthetic_demo" in line for line in lines[1:])
+
+
+def test_automation_evaluates_configurable_rules_and_returns_triggered_alerts():
+    response = client.post("/api/automation/evaluate", json={
+        "rules": [
+            {"rule_id": "traffic-high", "name": "High traffic", "metric": "traffic_index", "operator": ">=", "threshold": 70, "severity": "critical"},
+            {"rule_id": "energy-watch", "name": "Energy watch", "metric": "energy_index", "operator": ">", "threshold": 80, "severity": "warning"},
+            {"rule_id": "disabled-rule", "name": "Disabled", "metric": "traffic_index", "operator": ">", "threshold": 1, "enabled": False}
+        ],
+        "observations": [
+            {"district_id": "central", "metric": "traffic_index", "value": 82, "observed_at": "2026-12-30T10:00:00Z"},
+            {"district_id": "central", "metric": "energy_index", "value": 85, "observed_at": "2026-12-30T10:00:00Z"},
+            {"district_id": "central", "metric": "pollution_index", "value": 30, "observed_at": "2026-12-30T10:00:00Z"}
+        ]
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["rules_received"] == 3
+    assert payload["rules_enabled"] == 2
+    assert payload["observations_evaluated"] == 3
+    assert payload["triggered_count"] == 2
+    assert payload["triggered_alerts"][0]["severity"] == "critical"
+    assert payload["external_notifications_sent"] is False
+    assert payload["execution_mode"] == "evaluation_only"
+
+
+def test_automation_rejects_duplicate_rule_ids_and_non_finite_thresholds():
+    duplicate = client.post("/api/automation/evaluate", json={
+        "rules": [
+            {"rule_id": "same", "name": "One", "metric": "traffic_index", "operator": ">", "threshold": 1},
+            {"rule_id": "same", "name": "Two", "metric": "traffic_index", "operator": ">", "threshold": 2}
+        ],
+        "observations": [{"metric": "traffic_index", "value": 50}]
+    })
+    invalid_number = client.post("/api/automation/evaluate", json={
+        "rules": [{"rule_id": "bad", "name": "Bad", "metric": "traffic_index", "operator": ">", "threshold": "NaN"}],
+        "observations": [{"metric": "traffic_index", "value": 50}]
+    })
+    assert duplicate.status_code == 422
+    assert invalid_number.status_code == 422
+
+
+def test_automation_requires_timezone_aware_observation_timestamps():
+    response = client.post("/api/automation/evaluate", json={
+        "rules": [{"rule_id": "traffic-high", "name": "High traffic", "metric": "traffic_index", "operator": ">", "threshold": 70}],
+        "observations": [{"metric": "traffic_index", "value": 80, "observed_at": "2026-12-30T10:00:00"}]
+    })
+    assert response.status_code == 422

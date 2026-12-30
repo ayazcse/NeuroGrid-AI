@@ -13,6 +13,9 @@ The default hosted experience is a **demonstration environment**. Generated tele
 
 ## What is implemented
 
+- [x] Data Analytics workspace with descriptive statistics, variability, P95 and trend summaries across labelled synthetic telemetry.
+- [x] Configurable threshold evaluation workspace with severity-ranked results and CSV sample export.
+
 - [x] Dashboard overview, workspace navigation, city twin, mobility, environment, utilities, forecasts, scenario lab, alerts and settings views.
 - [x] 3D scene with procedural buildings, roads, trees, animated vehicle objects, selectable districts and scene controls.
 - [x] Optional OSM GIS overlays with contributor attribution and bounded feature counts.

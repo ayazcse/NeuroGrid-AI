@@ -108,6 +108,40 @@ function TrafficFleet() {
   return <>{fleet.map((car, i) => <Vehicle key={i} {...car} />)}</>;
 }
 
+function AlphaTwoStreetCharacter(){
+ return <group>
+  {/* Alpha II sector-entry marker */}
+  <group position={[0,.08,-22.65]}>
+   <mesh position={[-3.1,1.65,0]} castShadow><boxGeometry args={[.42,3.3,.48]}/><meshStandardMaterial color="#d7c6a2"/></mesh>
+   <mesh position={[3.1,1.65,0]} castShadow><boxGeometry args={[.42,3.3,.48]}/><meshStandardMaterial color="#d7c6a2"/></mesh>
+   <mesh position={[0,3.05,0]} castShadow><boxGeometry args={[6.6,.62,.58]}/><meshStandardMaterial color="#315b65" roughness:.62/></mesh>
+   <Html position={[0,3.08,.32]} center distanceFactor={12} style={{pointerEvents:"none"}}>
+    <div style={{fontFamily:"Arial,sans-serif",fontWeight:800,letterSpacing:"2px",fontSize:"13px",whiteSpace:"nowrap",color:"#f4ead4",textShadow:"0 1px 4px #17232b"}}>ALPHA II · GREATER NOIDA</div>
+   </Html>
+   <mesh position={[0,.22,.02]}><boxGeometry args={[7.2,.22,1.1]}/><meshStandardMaterial color="#a6a89a"/></mesh>
+  </group>
+  {/* Compact neighbourhood market: low-rise shops, awnings and signboards */}
+  {[-1,1].map((side)=> <group key={side} position={[side*14.1,.08,21.1]} rotation={[0,side===1?Math.PI:0,0]}>
+   {[0,1,2].map((i)=><group key={i} position={[(i-1)*2.05,0,0]}>
+    <mesh position={[0,1.05,0]} castShadow><boxGeometry args={[1.82,2.1,1.5]}/><meshStandardMaterial color={["#c8b59a","#b8c4b8","#d3ad86"][i]}/></mesh>
+    <mesh position={[0,.72,.77]}><boxGeometry args={[1.28,.95,.045]}/><meshStandardMaterial color="#263b45"/></mesh>
+    <mesh position={[0,1.72,.79]}><boxGeometry args={[1.72,.28,.12]}/><meshStandardMaterial color={["#a44f3e","#3c7880","#a67b39"][i]}/></mesh>
+    <mesh position={[0,2.18,.05]}><boxGeometry args={[1.95,.12,1.7]}/><meshStandardMaterial color="#667a7d"/></mesh>
+   </group>)}
+  </group>)}
+  {/* Indian neighbourhood cues: rooftop water tanks and shaded bus-stop shelter */}
+  {[-15,-5,5,15].map((x,i)=><group key={"tank"+i} position={[x,3.2, i%2===0?-14:14]}>
+   <mesh position={[0,.2,0]}><cylinderGeometry args={[.3,.32,.4,14]}/><meshStandardMaterial color="#4c8291" roughness:.5/></mesh>
+   <mesh position={[0,.43,0]}><cylinderGeometry args={[.27,.27,.08,14]}/><meshStandardMaterial color="#9bb7ba"/></mesh>
+  </group>)}
+  <group position={[9,.08,2.2]}>
+   <mesh position={[0,.9,0]}><boxGeometry args={[2.6,.12,1.15]}/><meshStandardMaterial color="#4f6872"/></mesh>
+   {[-1.1,1.1].map(x=><mesh key={x} position={[x,.48,0]}><boxGeometry args={[.1,.9,.1]}/><meshStandardMaterial color="#647b82"/></mesh>)}
+   <mesh position={[0,1.55,0]}><boxGeometry args={[2.8,.1,1.3]}/><meshStandardMaterial color="#bd8e58"/></mesh>
+  </group>
+ </group>;
+}
+
 function WaterwayAndBridge() {
   const lampMat = new THREE.MeshStandardMaterial({ color: "#e8c887", emissive: "#db9e42", emissiveIntensity: 1.4 });
   return <group>
@@ -399,6 +433,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <Terrain />
       {showRoads && <RoadNetwork />}
       {showRoads && <WaterwayAndBridge />}
+      <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}

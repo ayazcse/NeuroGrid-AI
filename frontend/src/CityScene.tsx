@@ -162,7 +162,7 @@ function Terrain() {
   return <>
     <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.11, 0]} receiveShadow><meshStandardMaterial vertexColors roughness={0.96} metalness={0.04} /></mesh>
     <Html position={[-15, 0.8, 15]} center distanceFactor={18} style={{ pointerEvents: "none" }}>
-      <div className="scene-label">{demStatus === "loading" ? "TERRAIN · FETCHING COPERNICUS DEM" : demStatus === "loaded" ? "TERRAIN · COPERNICUS GLO-90 DEM" : "TERRAIN · PROCEDURAL FALLBACK"}</div>
+      <div className="scene-label">{demStatus === "loading" ? "TERRAIN · FETCHING COPERNICUS DEM" : demStatus === "loaded" ? "TERRAIN · COPERNICUS GLO-90 · OPEN-METEO" : "TERRAIN · PROCEDURAL FALLBACK"}</div>
     </Html>
   </>;
 }

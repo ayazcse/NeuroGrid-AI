@@ -15,7 +15,11 @@ A deployment administrator configures `TENANT_API_KEYS` on the API service as a 
 
 Use a secret manager / Render environment secret. Do not commit actual keys, put them in the browser, or share one tenant's key with another tenant. The API rejects configured keys shorter than 32 characters. Changing the mapping revokes credentials removed from it; rotate credentials with a controlled deploy.
 
-## 2. Discover the authenticated tenant contract\n\nCall `GET /api/tenant/profile` with the `X-API-Key` header to retrieve the resolved tenant ID, whether durable storage is configured, supported metrics and ingestion capabilities. It never returns the API key.\n\n## 3. Send one measurement
+## 2. Discover the authenticated tenant contract
+
+Call `GET /api/tenant/profile` with the `X-API-Key` header to retrieve the resolved tenant ID, whether durable storage is configured, supported metrics and ingestion capabilities. It never returns the API key.
+
+## 3. Send one measurement
 
 ```bash
 curl -X POST "https://neurogrid-ai-api.onrender.com/api/telemetry/ingest" \
@@ -93,3 +97,42 @@ District IDs are tenant-defined, 1–64 characters, and restricted to letters, d
 - Use HTTPS and keep each API key restricted to the service/device integration that needs it.
 - Add rate limiting, per-tenant quotas, API key rotation/revocation workflow, audit logging, retention, backups and customer data export/deletion before onboarding paying customers.
 - Synthetic dashboard telemetry is a demo feed; it is not automatically replaced by customer records. Model training and operational forecasts must use validated customer data before being treated as production predictions.
+
+## 6. Configure persistent alert rules
+
+Persistent automation requires the same dedicated PostgreSQL database and tenant API key. Create or update a rule with:
+
+```bash
+curl -X POST "https://neurogrid-ai-api.onrender.com/api/automation/rules" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $NEUROGRID_API_KEY" \
+  -d '{
+    "rule_id": "plant-temperature-critical",
+    "name": "Plant temperature critical",
+    "metric": "temperature",
+    "operator": ">=",
+    "threshold": 65,
+    "severity": "critical",
+    "enabled": true
+  }'
+```
+
+Supported operators: `>`, `>=`, `<`, `<=`, `==`. Supported severities: `info`, `warning`, `critical`. Rule IDs are unique within a tenant; posting the same ID updates that tenant's rule. List the authenticated tenant's rules with `GET /api/automation/rules`.
+
+Each stored telemetry event is checked against that tenant's enabled rules for the same metric. Matching events are written to `automation_alerts` and returned by the ingestion response as `alerts_matched` / `alerts`. A unique tenant + telemetry record + rule constraint prevents duplicate alert rows for an idempotently retried event. Send stable `event_id` values from each upstream sensor to make retries safe.
+
+Review open alerts:
+
+```bash
+curl "https://neurogrid-ai-api.onrender.com/api/automation/alerts?status=open&limit=100" \
+  -H "X-API-Key: $NEUROGRID_API_KEY"
+```
+
+Acknowledge an alert using its returned integer ID:
+
+```bash
+curl -X POST "https://neurogrid-ai-api.onrender.com/api/automation/alerts/123/acknowledge" \
+  -H "X-API-Key: $NEUROGRID_API_KEY"
+```
+
+All list, create/update and acknowledgement operations are scoped to the tenant resolved from the API key. The public demo's `POST /api/automation/evaluate` endpoint is a stateless preview and does not persist rules or send notifications. Persistent rules require the customer's configured database. This release stores and acknowledges alerts; it does not send email, SMS, webhooks or equipment-control commands.

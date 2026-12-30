@@ -157,6 +157,7 @@ export default function App() {
   const [mobileNav, setMobileNav] = useState(false);
   const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">("checking");
   const [storageStatus, setStorageStatus] = useState<"checking" | "connected" | "disabled" | "error">("checking");
+  const [liveWeather, setLiveWeather] = useState<any>(null);
   const [period, setPeriod] = useState("24h");
   const [apiSummary, setApiSummary] = useState<any>(null);
   const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
@@ -176,6 +177,13 @@ export default function App() {
     let active = true;
     apiGet<{ status: "connected" | "disabled" | "error" }>("/api/storage/status").then(data => { if (active) setStorageStatus(data.status); }).catch(() => { if (active) setStorageStatus("error"); });
     return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const refreshWeather = () => apiGet<any>("/api/live/weather").then(data => { if (active) setLiveWeather(data); }).catch(() => { if (active) setLiveWeather({ status: "OFFLINE" }); });
+    refreshWeather();
+    const timer = window.setInterval(refreshWeather, 60000);
+    return () => { active = false; window.clearInterval(timer); };
   }, []);
   useEffect(() => {
     let active = true; setRiskLoading(true);
@@ -232,7 +240,7 @@ export default function App() {
           <div className="top-metric"><span className="top-metric-icon"><Leaf/></span><div><b>{Math.max(0,100-(apiSummary?.air_quality_index ?? 42))}%</b><small>Air quality <em>▲ 0.8%</em></small></div></div>
           <div className="top-metric"><span className="top-metric-icon amber"><Zap/></span><div><b>{format(100-(apiSummary?.energy_demand_mw ?? 8))}%</b><small>Energy efficiency <em>▲ 1.1%</em></small></div></div>
         </div>
-        <div className="weather-pill"><Radio/><b>DEMO LIVE</b><small>Illustrative telemetry</small></div>
+        <div className="weather-pill" title={liveWeather?.status === "LIVE" ? `Open-Meteo · observed ${liveWeather.observed_at} · Alpha II, Greater Noida` : "Live weather feed unavailable"}><Radio/><b>{liveWeather?.status === "LIVE" ? "LIVE WEATHER" : "WEATHER OFFLINE"}</b><small>{liveWeather?.status === "LIVE" ? `${liveWeather.current?.temperature_2m ?? "—"}°C · Rain ${liveWeather.current?.rain ?? 0} mm` : "Provider feed unavailable"}</small></div>
         <button className="admin-pill" aria-label="Open platform settings" onClick={() => setSection("Settings")}><span className="avatar">NG</span><span><b>Demo user</b><small>Preview workspace</small></span><ChevronDown size={14}/></button>
       </header>
       <div className="command-content">

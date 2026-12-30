@@ -89,7 +89,7 @@ type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
 
 type GridPoint = [number, number];
 
-function findSafeRoute(mode: EmergencyMode): GridPoint[] {
+function findSafeRoute(mode: EmergencyMode, predictedTraffic: number): GridPoint[] {
   const nodes = [-20, -10, 0, 10, 20];
   const key = (p: GridPoint) => `${p[0]},${p[1]}`;
   const start: GridPoint = [-20, 0];
@@ -130,8 +130,10 @@ function findSafeRoute(mode: EmergencyMode): GridPoint[] {
     for (const next of neighbours) {
       const nextKey = key(next);
       if (blocked.has(nextKey) || closed.has(nextKey)) continue;
-      // Synthetic congestion penalty: the route engine prefers less-loaded corridors.
-      const congestion = 1 + ((Math.abs(next[0] * 7 + next[1] * 11) % 17) / 22);
+      // Combine the ML traffic forecast with a stable, synthetic per-corridor load profile.
+      // The forecast is district-wide demo telemetry, not a live street-level sensor feed.
+      const corridorLoad = 0.55 + ((Math.abs(next[0] * 7 + next[1] * 11) % 17) / 25);
+      const congestion = 1 + (Math.max(0, Math.min(100, predictedTraffic)) / 100) * corridorLoad * 0.85;
       const candidate = (costs.get(currentKey) ?? Infinity) + 10 * congestion;
       if (candidate < (costs.get(nextKey) ?? Infinity)) {
         costs.set(nextKey, candidate);
@@ -163,14 +165,15 @@ function EmergencyRouteLine({ path }: { path: GridPoint[] }) {
   })}</group>;
 }
 
-function EmergencyPlannerPanel({ mode, path }: { mode: EmergencyMode; path: GridPoint[] }) {
+function EmergencyPlannerPanel({ mode, path, predictedTraffic, forecastStatus }: { mode: EmergencyMode; path: GridPoint[]; predictedTraffic: number | null; forecastStatus: "loading" | "ready" | "unavailable" }) {
   if (mode === "off") return null;
   const distance = path.slice(1).reduce((sum,p,i) => sum + Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
   const eta = Math.max(1, Math.round(distance / 5.2));
   return <div style={{position:"absolute",right:14,bottom:54,zIndex:5,width:260,background:"rgba(12,25,34,.94)",border:"1px solid rgba(87,230,180,.55)",borderRadius:10,padding:"12px 14px",color:"#eaf7f7",boxShadow:"0 8px 28px #0005",fontFamily:"Arial,sans-serif"}}>
     <div style={{fontSize:10,letterSpacing:1.1,color:"#72dfba",fontWeight:800}}>NEUROGRID · ROUTE ENGINE</div>
     <div style={{fontSize:14,fontWeight:800,marginTop:6}}>Safest ambulance corridor</div>
-    <div style={{fontSize:11,color:"#b5c8ce",marginTop:5}}>Dijkstra routing · congestion-weighted demo graph</div>
+    <div style={{fontSize:11,color:"#b5c8ce",marginTop:5}}>Dijkstra routing · ML forecast-weighted road costs</div>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:9,fontSize:11}}><span>Predicted traffic</span><b>{forecastStatus === "ready" ? `${predictedTraffic?.toFixed(1)} / 100` : forecastStatus === "loading" ? "Loading model…" : "Forecast unavailable"}</b></div>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:12,fontSize:11}}><span>Route length</span><b>{distance.toFixed(0)} city units</b></div>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Estimated travel</span><b>{eta} sec · simulated</b></div>
     <div style={{marginTop:9,fontSize:10,color:"#70ddb7"}}>Avoiding active {mode.toUpperCase()} zone · {path.length-1} road segments</div>
@@ -664,7 +667,27 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
   const emergencyPriority = emergencyMode !== "off";
-  const emergencyRoute = useMemo(() => findSafeRoute(emergencyMode), [emergencyMode]);
+  const [predictedTraffic, setPredictedTraffic] = useState<number | null>(null);
+  const [forecastStatus, setForecastStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  useEffect(() => {
+    let mounted = true;
+    const loadTrafficForecast = async () => {
+      try {
+        const response = await fetch("https://neurogrid-ai-api.onrender.com/api/forecast/traffic?horizon=1", { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error(`Forecast API ${response.status}`);
+        const data = await response.json();
+        const value = Number(data?.predictions?.[0]?.prediction);
+        if (!Number.isFinite(value)) throw new Error("Forecast response is invalid");
+        if (mounted) { setPredictedTraffic(value); setForecastStatus("ready"); }
+      } catch {
+        if (mounted) setForecastStatus("unavailable");
+      }
+    };
+    loadTrafficForecast();
+    const interval = window.setInterval(loadTrafficForecast, 60000);
+    return () => { mounted = false; window.clearInterval(interval); };
+  }, []);
+  const emergencyRoute = useMemo(() => findSafeRoute(emergencyMode, predictedTraffic ?? 50), [emergencyMode, predictedTraffic]);
   const [osmVisible, setOsmVisible] = useState(false);
   const [asset, setAsset] = useState<CityAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -707,7 +730,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
-    <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} />
+    <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />
     {asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
     <div className="scene-legend"><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
   </div>;

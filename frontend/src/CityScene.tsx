@@ -297,17 +297,14 @@ function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incide
     const current = progress.current;
     const nextJunction = Math.ceil((current + 0.0001) / 10) * 10;
     const hasJunctionAhead = nextJunction > -20 && nextJunction <= 20;
-    const stopLine = nextJunction - 1.75;
+    const stopLine = nextJunction - 1.9;
+    const greens = hasJunctionAhead ? signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime, density) : null;
+    const green = vertical ? greens?.northSouth : greens?.eastWest;
     let targetSpeed = velocity;
-
-    // Shared, identical signal phase for the vehicle controller and rendered signal.
-    if (hasJunctionAhead && current <= stopLine + 0.02) {
-      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime, density);
-      const green = vertical ? greens.northSouth : greens.eastWest;
-      if (!green) {
-        const distanceToLine = Math.max(0, stopLine - current);
-        targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * 3.8 * distanceToLine)));
-      }
+    // Red means stop before the junction; the signal and vehicle share one phase calculation.
+    if (hasJunctionAhead && !green && current <= stopLine + 0.03) {
+      const distanceToLine = Math.max(0, stopLine - current);
+      targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * 5.5 * distanceToLine)));
     }
 
     // Follow the vehicle ahead on this lane; loop-aware gap prevents rear-end overlap.
@@ -324,11 +321,7 @@ function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incide
 
     const proposed = current + targetSpeed * Math.min(delta, 0.05);
     let next = proposed;
-    if (hasJunctionAhead && current <= stopLine && proposed > stopLine) {
-      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime, density);
-      const green = vertical ? greens.northSouth : greens.eastWest;
-      if (!green) next = stopLine;
-    }
+    if (hasJunctionAhead && !green && current <= stopLine && proposed >= stopLine) next = stopLine;
     progress.current = next > 22 ? -22 + (next - 22) : next;
     if (!vehicleProgress.has(route)) vehicleProgress.set(route, new Map());
     vehicleProgress.get(route)!.set(vehicleId, progress.current);
@@ -410,6 +403,30 @@ function TrafficFleet({ mode, density, incidentMode }: { mode: TrafficMode; dens
   return <>{fleet.slice(0, Math.round(18 + density * 22)).map(car => <Vehicle key={car.vehicleId} {...car} mode={mode} density={density} incidentMode={incidentMode} />)}</>;
 }
 
+
+function HelicopterAndHelipad() {
+ const heli=useRef<THREE.Group>(null);
+ useFrame(state=>{if(!heli.current)return;const t=state.clock.elapsedTime*.16;heli.current.position.set(Math.cos(t)*13,8.5+Math.sin(state.clock.elapsedTime*2)*.2,Math.sin(t)*13);heli.current.rotation.y=-t+Math.PI/2;});
+ return <group>
+  <group position={[0,.08,-16]}>
+   <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[3.1,48]}/><meshStandardMaterial color="#40585e"/></mesh>
+   <mesh rotation={[-Math.PI/2,0,0]}><ringGeometry args={[2.75,2.95,48]}/><meshBasicMaterial color="#f0ca68"/></mesh>
+   <mesh rotation={[-Math.PI/2,0,0]} position={[0,.02,0]}><circleGeometry args={[2.35,48]}/><meshBasicMaterial color="#536f72"/></mesh>
+   <mesh position={[0,.05,0]}><boxGeometry args={[.35,.025,3.7]}/><meshBasicMaterial color="#f4d36f"/></mesh>
+   <mesh position={[0,.05,0]}><boxGeometry args={[3.7,.025,.35]}/><meshBasicMaterial color="#f4d36f"/></mesh>
+   <Html position={[0,1,0]} center distanceFactor={17}><div className="scene-label">EMERGENCY HELIPAD · H1</div></Html>
+  </group>
+  <group ref={heli}>
+   <mesh castShadow><boxGeometry args={[1.35,.45,.58]}/><meshStandardMaterial color="#e8ece6" metalness={.25}/></mesh>
+   <mesh position={[.12,.12,.3]}><boxGeometry args={[.55,.22,.025]}/><meshPhysicalMaterial color="#4b9eae" roughness={.16}/></mesh>
+   <mesh position={[-.82,-.03,0]}><boxGeometry args={[.85,.09,.12]}/><meshStandardMaterial color="#d5dfe0"/></mesh>
+   <mesh position={[-1.22,.03,0]}><boxGeometry args={[.12,.3,.5]}/><meshStandardMaterial color="#e8ece6"/></mesh>
+   <mesh position={[0,.3,0]}><cylinderGeometry args={[.04,.04,.12,8]}/><meshStandardMaterial color="#303b42"/></mesh>
+   <mesh position={[0,.38,0]}><boxGeometry args={[2.3,.035,.12]}/><meshStandardMaterial color="#202c34"/></mesh>
+   <mesh position={[0,-.27,0]}><boxGeometry args={[.08,.06,.72]}/><meshStandardMaterial color="#343f45"/></mesh>
+  </group>
+ </group>;
+}
 
 function HospitalNode() {
   return <group position={[20,.08,10]}>
@@ -812,7 +829,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">BIM + CIVIC LANDMARKS · 58 ASSETS · SELECT ANY BUILDING</span>
+      <span className="twin-quality">BIM + CIVIC LANDMARKS · HELIPAD & AIR UNIT · SELECT ANY BUILDING</span>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
@@ -823,7 +840,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <directionalLight position={[18, 28, 12]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
       <Terrain />
-      {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
+      {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}

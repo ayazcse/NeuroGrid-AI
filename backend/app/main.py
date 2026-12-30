@@ -412,6 +412,7 @@ async def analyze_uploaded_csv(request: Request):
         raise HTTPException(status_code=422, detail="CSV could not be parsed; check its headers, delimiters and quoting")
     if frame.empty:
         raise HTTPException(status_code=422, detail="CSV must contain at least one data row")
+    frame = frame.replace([np.inf, -np.inf], np.nan)
     if len(frame) > 20000:
         raise HTTPException(status_code=413, detail="CSV row limit is 20,000")
     if len(frame.columns) > 40:
@@ -467,9 +468,8 @@ async def analyze_uploaded_csv(request: Request):
             profile["kind"] = "numeric"
         elif series.dtype == object:
             profile["kind"] = "categorical"
-            profile["top_values"] = [
-                {"value": str(value)[:80], "count": int(count)}
-                for value, count in series.value_counts(dropna=True).head(5).items()
+            profile["top_category_counts"] = [
+                int(count) for count in series.value_counts(dropna=True).head(5).tolist()
             ]
         else:
             profile["kind"] = "other"

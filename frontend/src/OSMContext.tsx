@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";\nimport { Html } from "@react-three/drei";
+import { useEffect, useMemo, useRef, useState } from "react";\nimport { Html } from "@react-three/drei";
 import * as THREE from "three";
 
 type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };

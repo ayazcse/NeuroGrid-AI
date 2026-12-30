@@ -45,6 +45,7 @@ flowchart LR
 | `GET /api/forecast/{metric}` | Random Forest forecast and holdout evaluation | Synthetic demo training data |
 | `GET /api/model/health` | Per-metric evaluation metadata | Synthetic demo training data |
 | `GET /api/analytics/insights` | Descriptive statistics and linear trend | Synthetic demo |
+| `POST /api/analytics/analyze-csv` | In-memory analysis of bounded CSV uploads | User-supplied CSV; not persisted |
 | `GET /api/analytics/export.csv` | Bounded demonstration telemetry CSV export | Synthetic demo |
 | `POST /api/automation/evaluate` | Stateless rule evaluation preview | Caller-supplied observations |
 | `GET/POST /api/automation/rules` | List and upsert tenant rules | Tenant API key + PostgreSQL required |

@@ -299,11 +299,14 @@ function AnimatedPeopleAndCycles(){
   riders.current.forEach((g,i)=>{if(g){g.position.set(((t*1.05+i*13)%44)-22,.13,i%2?-11.08:11.08);g.rotation.y=i%2?Math.PI:0;}});
  });
  return <group>
-  {Array.from({length:20},(_,i)=><group key={"walker"+i} ref={el=>{walkers.current[i]=el;}}>
-   <mesh position={[0,.38,0]} castShadow><capsuleGeometry args={[.105,.34,4,8]}/><meshStandardMaterial color={["#d7e4e7","#d4a06d","#4d8fa1","#c8c6b8","#b66c5d"][i%5]}/></mesh>
-   <mesh position={[0,.72,0]}><sphereGeometry args={[.105,12,10]}/><meshStandardMaterial color="#c99575"/></mesh>
-   <mesh position={[-.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color="#c99575"/></mesh>
-   <mesh position={[.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color="#c99575"/></mesh>
+  {Array.from({length:20},(_,i)=><group key={"walker"+i} ref={el=>{walkers.current[i]=el;}} scale={i%7===0?.88:1}>
+   <mesh position={[0,.38,0]} castShadow><capsuleGeometry args={[.105,.34,4,8]}/><meshStandardMaterial color={["#d7e4e7","#d4a06d","#4d8fa1","#c8c6b8","#b66c5d","#294b68","#e2c4a8"][i%7]}/></mesh>
+   <mesh position={[0,.72,0]}><sphereGeometry args={[.105,12,10]}/><meshStandardMaterial color={["#c99575","#9b674e","#e0b08b","#ad795b","#d39b76"][i%5]}/></mesh>
+   <mesh position={[-.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color={["#c99575","#9b674e","#e0b08b"][i%3]}/></mesh>
+   <mesh position={[.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color={["#c99575","#9b674e","#e0b08b"][i%3]}/></mesh>
+   {i%6===1&&<mesh position={[0,.81,-.015]}><sphereGeometry args={[.115,12,8]}/><meshStandardMaterial color="#29323a"/></mesh>}
+   {i%6===3&&<mesh position={[0,.81,0]}><sphereGeometry args={[.12,12,8]}/><meshStandardMaterial color="#e6e1d6"/></mesh>}
+   {i%5===2&&<mesh position={[0,.58,-.13]}><boxGeometry args={[.2,.28,.08]}/><meshStandardMaterial color="#8b5d4a"/></mesh>}
   </group>)}
   {Array.from({length:3},(_,i)=><group key={"cycle"+i} ref={el=>{riders.current[i]=el;}}>
    {[-.28,.28].map(x=><mesh key={x} position={[x,.2,0]} rotation={[0,Math.PI/2,0]}><torusGeometry args={[.19,.025,6,18]}/><meshStandardMaterial color="#c5d5d8"/></mesh>)}

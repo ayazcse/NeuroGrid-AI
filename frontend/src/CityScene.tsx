@@ -226,7 +226,17 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
 
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
-function Vehicle({ route, offset, speed, color, mode, density, incidentMode }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; incidentMode: EmergencyMode }) {
+function signalGreens(x: number, z: number, mode: TrafficMode, elapsed: number) {
+  const phase = (elapsed + Math.abs(x) * 0.19 + Math.abs(z) * 0.11) % 14;
+  return {
+    eastWest: mode === "east-west" || (mode === "adaptive" && phase < 7),
+    northSouth: mode === "north-south" || (mode === "adaptive" && phase >= 7),
+  };
+}
+
+const vehicleProgress = new Map<number, Map<number, number>>();
+
+function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incidentMode }: { vehicleId: number; route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; incidentMode: EmergencyMode }) {
   const ref = useRef<THREE.Group>(null);
   const progress = useRef((((offset % 44) + 44) % 44) - 22);
   useFrame((state, delta) => {
@@ -239,23 +249,40 @@ function Vehicle({ route, offset, speed, color, mode, density, incidentMode }: {
     const nextJunction = Math.ceil((current + 0.0001) / 10) * 10;
     const hasJunctionAhead = nextJunction > -20 && nextJunction <= 20;
     const stopLine = nextJunction - 1.75;
-    const proposed = current + velocity * Math.min(delta, 0.05);
+    let targetSpeed = velocity;
+
+    // Shared, identical signal phase for the vehicle controller and rendered signal.
+    if (hasJunctionAhead && current <= stopLine + 0.02) {
+      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime);
+      const green = vertical ? greens.northSouth : greens.eastWest;
+      if (!green) {
+        const distanceToLine = Math.max(0, stopLine - current);
+        targetSpeed = Math.min(targetSpeed, Math.sqrt(Math.max(0, 2 * 3.8 * distanceToLine)));
+      }
+    }
+
+    // Follow the vehicle ahead on this lane; loop-aware gap prevents rear-end overlap.
+    const lane = vehicleProgress.get(route);
+    if (lane) {
+      let nearestGap = Infinity;
+      lane.forEach((otherProgress, otherId) => {
+        if (otherId === vehicleId) return;
+        const gap = (otherProgress - current + 44) % 44;
+        if (gap > 0.001 && gap < nearestGap) nearestGap = gap;
+      });
+      if (nearestGap < 1.55) targetSpeed = Math.min(targetSpeed, Math.max(0, (nearestGap - 0.82) * 3.2));
+    }
+
+    const proposed = current + targetSpeed * Math.min(delta, 0.05);
     let next = proposed;
-    if (hasJunctionAhead && current <= stopLine && proposed >= stopLine) {
-      // Use the exact same phase calculation as the rendered signal head.
-      const phase = (state.clock.elapsedTime + (vertical ? Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11 : Math.abs(nextJunction) * 0.19 + Math.abs(road) * 0.11)) % 14;
-      const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
-      const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
-      const green = vertical ? northSouthGreen : eastWestGreen;
-      if (!green) next = stopLine;
-    } else if (hasJunctionAhead && current >= stopLine - 0.02 && current <= stopLine + 0.02) {
-      const phase = (state.clock.elapsedTime + (vertical ? Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11 : Math.abs(nextJunction) * 0.19 + Math.abs(road) * 0.11)) % 14;
-      const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
-      const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
-      const green = vertical ? northSouthGreen : eastWestGreen;
+    if (hasJunctionAhead && current <= stopLine && proposed > stopLine) {
+      const greens = signalGreens(vertical ? road : nextJunction, vertical ? nextJunction : road, mode, state.clock.elapsedTime);
+      const green = vertical ? greens.northSouth : greens.eastWest;
       if (!green) next = stopLine;
     }
     progress.current = next > 22 ? -22 + (next - 22) : next;
+    if (!vehicleProgress.has(route)) vehicleProgress.set(route, new Map());
+    vehicleProgress.get(route)!.set(vehicleId, progress.current);
     const t = progress.current;
     ref.current.position.set(vertical ? road + (route % 4 === 1 ? 0.35 : -0.35) : t, 0.2, vertical ? t : road + (route % 4 === 1 ? -0.35 : 0.35));
     // Local vehicle nose points along +X; rotate toward +Z on northbound lanes.
@@ -273,11 +300,9 @@ function TrafficSignal({ x, z, mode }: { x: number; z: number; mode: TrafficMode
   const ewLight = useRef<THREE.MeshBasicMaterial>(null);
   const nsLight = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(state => {
-    const phase = (state.clock.elapsedTime + Math.abs(x) * .19 + Math.abs(z) * .11) % 14;
-    const ew = mode === "east-west" || (mode === "adaptive" && phase < 7);
-    const ns = mode === "north-south" || (mode === "adaptive" && phase >= 7);
-    if (ewLight.current) ewLight.current.color.set(ew ? "#35d49b" : "#e65d62");
-    if (nsLight.current) nsLight.current.color.set(ns ? "#35d49b" : "#e65d62");
+    const { eastWest, northSouth } = signalGreens(x, z, mode, state.clock.elapsedTime);
+    if (ewLight.current) ewLight.current.color.set(eastWest ? "#35d49b" : "#e65d62");
+    if (nsLight.current) nsLight.current.color.set(northSouth ? "#35d49b" : "#e65d62");
   });
   return <group position={[x + 1.75, .12, z + 1.75]}>
     <mesh position={[0, .8, 0]}><cylinderGeometry args={[.045,.06,1.6,8]}/><meshStandardMaterial color="#526a75"/></mesh>
@@ -325,8 +350,15 @@ function EmergencyAmbulance({ active, path }: { active: boolean; path: GridPoint
 }
 
 function TrafficFleet({ mode, density, incidentMode }: { mode: TrafficMode; density: number; incidentMode: EmergencyMode }) {
-  const fleet = useMemo(() => Array.from({ length: 40 }, (_, i) => ({ route: i % 10, offset: i * 2.2, speed: 0.28 + (i % 5) * 0.055, color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5] })), []);
-  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density}  incidentMode={incidentMode} />)}</>;
+  const fleet = useMemo(() => Array.from({ length: 40 }, (_, i) => ({
+    vehicleId: i,
+    route: i % 10,
+    // Four evenly spaced vehicles per lane; avoids duplicated starting positions.
+    offset: -16.5 + Math.floor(i / 10) * 11,
+    speed: 0.34,
+    color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5],
+  })), []);
+  return <>{fleet.slice(0, Math.round(18 + density * 22)).map(car => <Vehicle key={car.vehicleId} {...car} mode={mode} density={density} incidentMode={incidentMode} />)}</>;
 }
 
 

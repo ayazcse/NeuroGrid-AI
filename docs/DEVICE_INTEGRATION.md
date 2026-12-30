@@ -31,7 +31,7 @@ curl -X POST "https://neurogrid-ai-api.onrender.com/api/telemetry/ingest" \
   }'
 ```
 
-The response contains the stored record ID and authenticated tenant ID. Timestamps must include a timezone offset.
+The response contains the stored record ID and authenticated tenant ID. Timestamps must include a timezone offset. Send a stable optional `event_id` for each source event; retries with the same tenant and event ID return the existing record instead of inserting a duplicate.
 
 ## 3. Send a sensor batch
 
@@ -42,6 +42,7 @@ The response contains the stored record ID and authenticated tenant ID. Timestam
   "records": [
     {
       "district_id": "plant_a",
+      "event_id": "sensor-01-000001",
       "metric": "temperature",
       "value": 25.4,
       "unit": "celsius",

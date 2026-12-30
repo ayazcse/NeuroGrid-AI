@@ -41,7 +41,7 @@ class TelemetryIngestRequest(BaseModel):
     district_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
     event_id: str | None = Field(default=None, min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"]
-    value: float = Field(ge=-100000, le=100000)
+    value: float = Field(ge=-100000, le=100000, allow_inf_nan=False)
     unit: str = Field(default="index", min_length=1, max_length=24)
     observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     source: str = Field(default="customer_api", min_length=1, max_length=120)

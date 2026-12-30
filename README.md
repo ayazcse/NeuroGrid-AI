@@ -90,3 +90,11 @@ MIT
 
 
 The frontend includes a **Data Analytics** workspace with selected-district signal comparison and descriptive statistics (mean, median, standard deviation, P95 and trend). The workspace and CSV export explicitly label generated records as synthetic demo data.
+
+
+## Persistent customer automation (requires customer PostgreSQL)
+- `GET/POST /api/automation/rules` — list and upsert rules under the authenticated tenant's namespace.
+- `GET /api/automation/alerts?status=open|acknowledged|all` — inspect tenant-scoped alert history.
+- `POST /api/automation/alerts/{alert_id}/acknowledge` — acknowledge an open alert for the authenticated tenant.
+- Customer telemetry ingestion evaluates that tenant's enabled rules and stores matching alerts. Include stable `event_id` values to make retry behavior idempotent.
+- These endpoints require `DATABASE_URL` and `TENANT_API_KEYS`; the free public demo has no dedicated database configured. No email/SMS/webhook notification is sent by this release.

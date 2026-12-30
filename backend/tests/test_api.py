@@ -381,3 +381,70 @@ def test_automation_requires_timezone_aware_observation_timestamps():
         "observations": [{"metric": "traffic_index", "value": 80, "observed_at": "2026-12-30T10:00:00"}]
     })
     assert response.status_code == 422
+
+
+
+def test_persistent_automation_rules_are_tenant_scoped(monkeypatch):
+    import app.main as main
+    key_a = "tenant-a-secret-0123456789012345678901234"
+    key_b = "tenant-b-secret-0123456789012345678901234"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key_a: "acme", key_b: "contoso"}))
+    monkeypatch.setattr(main, "storage_enabled", lambda: True)
+    captured = {}
+    monkeypatch.setattr(main, "upsert_automation_rule", lambda **kwargs: captured.update(kwargs) or kwargs["rule"])
+    monkeypatch.setattr(main, "list_automation_rules", lambda **kwargs: captured.update(kwargs) or [])
+    saved = client.post("/api/automation/rules", json={
+        "rule_id": "plant-temp-high", "name": "Plant temperature high",
+        "metric": "temperature", "operator": ">=", "threshold": 65, "severity": "critical"
+    }, headers={"X-API-Key": key_a})
+    listed = client.get("/api/automation/rules", headers={"X-API-Key": key_b})
+    assert saved.status_code == 201
+    assert saved.json()["tenant_id"] == "acme"
+    assert listed.status_code == 200
+    assert captured["tenant_id"] == "contoso"
+
+
+def test_persistent_automation_rules_require_database_and_tenant_auth(monkeypatch):
+    import app.main as main
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    monkeypatch.setattr(main, "storage_enabled", lambda: False)
+    no_database = client.get("/api/automation/rules", headers={"X-API-Key": key})
+    no_key = client.get("/api/automation/alerts")
+    assert no_database.status_code == 503
+    assert no_key.status_code == 401
+
+
+def test_telemetry_ingest_evaluates_persisted_rules(monkeypatch):
+    import app.main as main
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    monkeypatch.setattr(main, "storage_enabled", lambda: True)
+    monkeypatch.setattr(main, "insert_telemetry", lambda **kwargs: 901)
+    captured = {}
+    def evaluate(**kwargs):
+        captured.update(kwargs)
+        return [{"alert_id": 12, "rule_id": "vibration-high", "severity": "critical"}]
+    monkeypatch.setattr(main, "evaluate_stored_rules", evaluate)
+    response = client.post("/api/telemetry/ingest", json={
+        "district_id": "plant_a", "event_id": "sensor-event-001",
+        "metric": "vibration", "value": 4.7, "unit": "mm/s",
+        "observed_at": "2026-12-30T10:00:00Z"
+    }, headers={"X-API-Key": key})
+    assert response.status_code == 201
+    assert response.json()["alerts_matched"] == 1
+    assert captured["tenant_id"] == "acme"
+    assert captured["telemetry_record_id"] == 901
+    assert captured["metric"] == "vibration"
+
+
+def test_alert_acknowledgement_is_tenant_scoped(monkeypatch):
+    import app.main as main
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    monkeypatch.setattr(main, "storage_enabled", lambda: True)
+    captured = {}
+    monkeypatch.setattr(main, "acknowledge_automation_alert", lambda **kwargs: captured.update(kwargs) or True)
+    response = client.post("/api/automation/alerts/15/acknowledge", headers={"X-API-Key": key})
+    assert response.status_code == 200
+    assert captured == {"tenant_id": "acme", "alert_id": 15}

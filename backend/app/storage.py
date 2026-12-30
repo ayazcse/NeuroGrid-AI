@@ -34,6 +34,7 @@ def initialize_storage() -> bool:
         conn.execute(text("""
             CREATE TABLE IF NOT EXISTS telemetry_records (
                 id BIGSERIAL PRIMARY KEY,
+                tenant_id VARCHAR(64) NOT NULL DEFAULT 'default',
                 district_id VARCHAR(64) NOT NULL,
                 metric VARCHAR(64) NOT NULL,
                 value DOUBLE PRECISION NOT NULL,
@@ -44,13 +45,16 @@ def initialize_storage() -> bool:
             )
         """))
         conn.execute(text("""
-            CREATE INDEX IF NOT EXISTS ix_telemetry_district_metric_time
-            ON telemetry_records (district_id, metric, observed_at DESC)
+            ALTER TABLE telemetry_records ADD COLUMN IF NOT EXISTS tenant_id VARCHAR(64) NOT NULL DEFAULT 'default'
+        """))
+        conn.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_telemetry_tenant_district_metric_time
+            ON telemetry_records (tenant_id, district_id, metric, observed_at DESC)
         """))
     return True
 
 
-def insert_telemetry(*, district_id: str, metric: str, value: float,
+def insert_telemetry(*, tenant_id: str, district_id: str, metric: str, value: float,
                      unit: str, observed_at, source: str) -> int:
     if not initialize_storage():
         raise RuntimeError("DATABASE_URL is not configured")
@@ -58,23 +62,23 @@ def insert_telemetry(*, district_id: str, metric: str, value: float,
     with engine.begin() as conn:
         result = conn.execute(text("""
             INSERT INTO telemetry_records
-                (district_id, metric, value, unit, observed_at, source)
+                (tenant_id, district_id, metric, value, unit, observed_at, source)
             VALUES
-                (:district_id, :metric, :value, :unit, :observed_at, :source)
+                (:tenant_id, :district_id, :metric, :value, :unit, :observed_at, :source)
             RETURNING id
         """), {
-            "district_id": district_id, "metric": metric, "value": value,
+            "tenant_id": tenant_id, "district_id": district_id, "metric": metric, "value": value,
             "unit": unit, "observed_at": observed_at, "source": source,
         })
         return int(result.scalar_one())
 
 
-def read_telemetry(*, district_id: str | None, metric: str | None, limit: int):
+def read_telemetry(*, tenant_id: str, district_id: str | None, metric: str | None, limit: int):
     if not initialize_storage():
         raise RuntimeError("DATABASE_URL is not configured")
     engine = _engine()
-    clauses = []
-    params = {"limit": limit}
+    clauses = ["tenant_id = :tenant_id"]
+    params = {"tenant_id": tenant_id, "limit": limit}
     if district_id:
         clauses.append("district_id = :district_id")
         params["district_id"] = district_id
@@ -84,7 +88,7 @@ def read_telemetry(*, district_id: str | None, metric: str | None, limit: int):
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     with engine.connect() as conn:
         rows = conn.execute(text("""
-            SELECT id, district_id, metric, value, unit, observed_at, source
+            SELECT id, tenant_id, district_id, metric, value, unit, observed_at, source
             FROM telemetry_records
         """ + where + " ORDER BY observed_at DESC LIMIT :limit"), params)
         return [dict(row._mapping) for row in rows]

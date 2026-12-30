@@ -246,7 +246,7 @@ function RoadDamageOverlay({ active }: { active: boolean }) {
     <Html position={[0,1.3,0]} center distanceFactor={15}><div style={{background:"#402522",border:"1px solid #f07865",padding:"4px 7px",borderRadius:5,color:"#fff",font:"700 10px Arial",whiteSpace:"nowrap"}}>POTHOLE · ROAD BLOCK</div></Html>
   </group>;
 }
-\nfunction AlphaTwoStreetCharacter(){
+function AlphaTwoStreetCharacter(){
  return <group>
   {/* Alpha II sector-entry marker */}
   <group position={[0,.08,-22.65]}>

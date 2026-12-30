@@ -119,10 +119,12 @@ def test_telemetry_history_is_tenant_scoped(monkeypatch):
     monkeypatch.setattr(main, "storage_enabled", lambda: True)
     captured = {}
     monkeypatch.setattr(main, "read_telemetry", lambda **kwargs: captured.update(kwargs) or [])
-    response = client.get("/api/telemetry/history?district_id=warehouse_7", headers={"X-API-Key": "test-secret-012345678901234567890123456789"})
+    response = client.get("/api/telemetry/history?district_id=warehouse_7&start_at=2026-12-01T00:00:00Z&end_at=2026-12-31T00:00:00Z", headers={"X-API-Key": "test-secret-012345678901234567890123456789"})
     assert response.status_code == 200
     assert captured["tenant_id"] == "acme"
     assert captured["district_id"] == "warehouse_7"
+    assert captured["start_at"].isoformat() == "2026-12-01T00:00:00+00:00"
+    assert captured["end_at"].isoformat() == "2026-12-31T00:00:00+00:00"
 
 
 def test_customer_telemetry_requires_configured_ingest_key(monkeypatch):
@@ -205,3 +207,11 @@ def test_telemetry_requires_timezone_aware_timestamps(monkeypatch):
         "observed_at": "2026-12-30T10:00:00"
     }, headers={"X-API-Key": key})
     assert response.status_code == 422
+
+def test_history_rejects_naive_or_reversed_time_windows(monkeypatch):
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    naive = client.get("/api/telemetry/history?start_at=2026-12-01T00:00:00", headers={"X-API-Key": key})
+    reversed_window = client.get("/api/telemetry/history?start_at=2026-12-31T00:00:00Z&end_at=2026-12-01T00:00:00Z", headers={"X-API-Key": key})
+    assert naive.status_code == 422
+    assert reversed_window.status_code == 422

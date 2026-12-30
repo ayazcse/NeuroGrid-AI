@@ -15,7 +15,11 @@ from functools import lru_cache
 import os
 import hmac
 from fastapi import Header
-from app.storage import storage_enabled, initialize_storage, insert_telemetry, insert_telemetry_batch, read_telemetry
+from app.storage import (
+    storage_enabled, initialize_storage, insert_telemetry, insert_telemetry_batch, read_telemetry,
+    upsert_automation_rule, list_automation_rules, evaluate_stored_rules,
+    list_automation_alerts, acknowledge_automation_alert,
+)
 
 app = FastAPI(
     title="NeuroGrid AI API",
@@ -408,6 +412,59 @@ def export_analytics_csv(points: int = 168):
     )
 
 
+@app.get("/api/automation/rules")
+def get_automation_rules(tenant_id: str = Depends(require_ingest_key)):
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    try:
+        rules = list_automation_rules(tenant_id=tenant_id)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Automation rules are temporarily unavailable")
+    return {"tenant_id": tenant_id, "count": len(rules), "rules": rules, "data_mode": "persisted"}
+
+
+@app.post("/api/automation/rules", status_code=201)
+def save_automation_rule(request: AutomationRule, tenant_id: str = Depends(require_ingest_key)):
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    try:
+        rule = upsert_automation_rule(tenant_id=tenant_id, rule=request.model_dump())
+    except Exception:
+        raise HTTPException(status_code=503, detail="Automation rule could not be saved")
+    return {"tenant_id": tenant_id, "status": "saved", "rule": rule, "data_mode": "persisted"}
+
+
+@app.get("/api/automation/alerts")
+def get_automation_alerts(
+    status: Literal["open", "acknowledged", "all"] = "open",
+    limit: int = 100,
+    tenant_id: str = Depends(require_ingest_key),
+):
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    limit = max(1, min(limit, 500))
+    try:
+        alerts = list_automation_alerts(tenant_id=tenant_id, status=status, limit=limit)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Automation alert history is temporarily unavailable")
+    return {"tenant_id": tenant_id, "count": len(alerts), "alerts": alerts, "data_mode": "persisted"}
+
+
+@app.post("/api/automation/alerts/{alert_id}/acknowledge")
+def acknowledge_alert(alert_id: int, tenant_id: str = Depends(require_ingest_key)):
+    if alert_id < 1:
+        raise HTTPException(status_code=422, detail="alert_id must be positive")
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    try:
+        updated = acknowledge_automation_alert(tenant_id=tenant_id, alert_id=alert_id)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Automation alert could not be updated")
+    if not updated:
+        raise HTTPException(status_code=404, detail="Open alert not found for this tenant")
+    return {"tenant_id": tenant_id, "alert_id": alert_id, "status": "acknowledged"}
+
+
 @app.post("/api/automation/evaluate")
 def evaluate_automation(request: AutomationEvaluateRequest):
     """Evaluate caller-configured threshold rules; no external action is executed."""
@@ -498,6 +555,9 @@ def tenant_profile(tenant_id: str = Depends(require_ingest_key)):
             "max_batch_records": 250,
             "event_id_idempotency": True,
             "time_window_history": True,
+            "persistent_automation_rules": storage_enabled(),
+            "ingest_triggered_alert_history": storage_enabled(),
+            "alert_acknowledgement": storage_enabled(),
         },
         "supported_metrics": [
             {"name": "traffic_index", "suggested_unit": "index"},
@@ -527,9 +587,13 @@ def ingest_telemetry(request: TelemetryIngestRequest, tenant_id: str = Depends(r
             observed_at=request.observed_at,
             source=request.source,
         )
+        triggered_alerts = evaluate_stored_rules(
+            tenant_id=tenant_id, telemetry_record_id=record_id, district_id=request.district_id,
+            metric=request.metric, value=request.value, observed_at=request.observed_at,
+        )
     except Exception:
         raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
-    return {"id": record_id, "status": "stored", "tenant_id": tenant_id, "data_mode": "persisted_customer_or_simulator_input"}
+    return {"id": record_id, "status": "stored", "tenant_id": tenant_id, "alerts_matched": len(triggered_alerts), "alerts": triggered_alerts, "data_mode": "persisted_customer_or_simulator_input"}
 
 
 @app.post("/api/telemetry/ingest/batch", status_code=201)
@@ -551,13 +615,21 @@ def ingest_telemetry_batch(request: BatchTelemetryIngestRequest, tenant_id: str 
     ]
     try:
         record_ids = insert_telemetry_batch(tenant_id=tenant_id, records=records)
+        triggered_alerts = []
+        for record_id, item in zip(record_ids, request.records):
+            triggered_alerts.extend(evaluate_stored_rules(
+                tenant_id=tenant_id, telemetry_record_id=record_id, district_id=item.district_id,
+                metric=item.metric, value=item.value, observed_at=item.observed_at,
+            ))
     except Exception:
-        raise HTTPException(status_code=503, detail="Telemetry batch could not be committed")
+        raise HTTPException(status_code=503, detail="Telemetry batch stored or alert evaluation failed; retry with stable event_id values")
     return {
         "count": len(record_ids),
         "ids": record_ids,
         "status": "stored",
         "tenant_id": tenant_id,
+        "alerts_matched": len(triggered_alerts),
+        "alerts": triggered_alerts[:100],
         "data_mode": "persisted_customer_or_simulator_input",
     }
 

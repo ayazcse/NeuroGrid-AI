@@ -335,3 +335,23 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   .city-stage .city-scene-controls .twin-control{padding:5px 6px;font-size:7px}
   .city-stage>.stage-layers{top:97px;max-height:86px}
 }
+
+
+/* Real-city scene finishing: civic plots, fullscreen and compact-device overlays. */
+.city-scene-shell:fullscreen{width:100vw;height:100vh;max-width:none;border:0;border-radius:0;background:#101a22}
+.city-scene-shell:fullscreen canvas{width:100%!important;height:100%!important}
+.city-scene-shell:fullscreen .twin-controls{top:16px;left:16px;right:16px}
+.city-scene-shell:fullscreen .scene-legend{bottom:14px;left:16px;right:16px}
+.city-scene-shell:fullscreen .city-asset-details{width:min(360px,calc(100% - 28px));bottom:48px;left:16px}
+.city-asset-details{width:min(320px,calc(100% - 24px));}
+@media(max-width:600px){
+  .twin-controls{left:8px;right:8px;top:8px;gap:5px;flex-wrap:wrap}
+  .twin-control{padding:6px 7px;font-size:7px}
+  .twin-quality{display:none}
+  .city-asset-details{left:10px;right:10px;bottom:38px;width:auto;max-height:36%;padding:9px 10px}
+  .asset-detail-metrics{gap:4px}
+  .asset-detail-metrics>div{padding:5px}
+  .scene-legend{left:8px;right:8px;bottom:6px;gap:8px;font-size:7px}
+  .scene-legend span:last-child{display:none}
+  .city-scene-shell:fullscreen .city-asset-details{left:10px;right:10px;bottom:38px;width:auto}
+}

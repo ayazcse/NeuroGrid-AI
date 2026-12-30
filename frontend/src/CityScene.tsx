@@ -323,10 +323,10 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
         <Vehicle route={4} offset={25} speed={0.16} kind="truck" color="#b99a62" onInspect={inspect} />
       </>}
       {peopleVisible && <>
-        {[-15.8, -9.8, -3.8, 8.2, 14.2].map((lane, i) => <Pedestrian key={"walk" + i} lane={lane} offset={i * 6.6} color={["#d29b68", "#4c9aaa", "#b7a06c", "#718fba", "#a76e71"][i]} onInspect={inspect} />)}
-        <Cyclist lane={-16.3} offset={2} onInspect={inspect} />
-        <Cyclist lane={8.2} offset={19} onInspect={inspect} />
-        <Cyclist lane={14.2} offset={9} onInspect={inspect} />
+        {[-19.24, -7.24, 4.76, 16.76, 19.24].map((lane, i) => <Pedestrian key={"walk" + i} lane={lane} offset={i * 6.6} color={["#d29b68", "#4c9aaa", "#b7a06c", "#718fba", "#a76e71"][i]} onInspect={inspect} />)}
+        <Cyclist lane={-17.2} offset={2} onInspect={inspect} />
+        <Cyclist lane={6.8} offset={19} onInspect={inspect} />
+        <Cyclist lane={17.2} offset={9} onInspect={inspect} />
       </>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       <OrbitControls makeDefault enableDamping dampingFactor={0.08} rotateSpeed={0.55} zoomSpeed={0.8} minDistance={10} maxDistance={66} maxPolarAngle={Math.PI / 2.04} />

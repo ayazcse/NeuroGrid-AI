@@ -101,7 +101,23 @@ function District({ district, selected, onSelect, heatmap }: { district: Distric
   </group>;
 }
 
-function Terrain() {\n  const geometry = useMemo(() => {\n    const g = new THREE.PlaneGeometry(48, 48, 72, 72);\n    const p = g.attributes.position as THREE.BufferAttribute;\n    for (let i = 0; i < p.count; i++) {\n      const x = p.getX(i), y = p.getY(i);\n      const ridge = Math.sin(x * 0.18) * Math.cos(y * 0.14) * 0.16;\n      const basin = Math.exp(-((x + 9) ** 2 + (y - 7) ** 2) / 100) * 0.32;\n      p.setZ(i, ridge + basin);\n    }\n    g.computeVertexNormals();\n    return g;\n  }, []);\n  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.11, 0]} receiveShadow><meshStandardMaterial color="#0b1b27" roughness={0.96} metalness={0.04} /></mesh>;\n}\n\nfunction CityAssets() {
+function Terrain() {
+  const geometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(48, 48, 72, 72);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i);
+      const ridge = Math.sin(x * 0.18) * Math.cos(y * 0.14) * 0.16;
+      const basin = Math.exp(-((x + 9) ** 2 + (y - 7) ** 2) / 100) * 0.32;
+      p.setZ(i, ridge + basin);
+    }
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.11, 0]} receiveShadow><meshStandardMaterial color="#0b1b27" roughness={0.96} metalness={0.04} /></mesh>;
+}
+
+function CityAssets() {
   const trees = useMemo(() => Array.from({ length: 34 }, (_, i) => ({
     x: ((i * 7) % 30) - 15,
     z: ((i * 11) % 30) - 15
@@ -143,7 +159,8 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
       <Road x={0} z={8} length={38} horizontal />
       <Road x={-8} z={0} length={38} horizontal={false} />
       <Road x={8} z={0} length={38} horizontal={false} />
-      <CityAssets />\n      <OSMContext enabled={osmVisible} />
+      <CityAssets />
+      <OSMContext enabled={osmVisible} />
       {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} />)}
       {trafficVisible && <TrafficFleet />}
       <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.08}>

@@ -6,12 +6,12 @@ type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { la
 type OSMResponse = { elements: OSMElement[] };
 
 const CENTER = { lat: 28.6139, lon: 77.2090 }; // Configurable New Delhi sample area
-const RADIUS = 850;
+const RADIUS = 850;\nconst WORLD_SCALE = 0.018;
 
 function project(lat: number, lon: number): [number, number] {
   const x = (lon - CENTER.lon) * 111320 * Math.cos(CENTER.lat * Math.PI / 180);
   const z = -(lat - CENTER.lat) * 110540;
-  return [x * 0.018, z * 0.018];
+  return [x * WORLD_SCALE, z * WORLD_SCALE];
 }
 
 function OSMFeatures({ elements }: { elements: OSMElement[] }) {
@@ -41,7 +41,7 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
   return <group>
     {features.map((f, i) => f.kind === "building"
       ? <mesh key={i} geometry={f.geometry as THREE.ExtrudeGeometry} position={[0, 0.08, 0]} castShadow receiveShadow><meshStandardMaterial color={f.color} metalness={0.28} roughness={0.46} /></mesh>
-      : <line key={i} geometry={f.geometry as THREE.BufferGeometry}><lineBasicMaterial color={f.color} transparent opacity={0.72} /></line>)}
+      : <mesh key={i} geometry={f.geometry as THREE.TubeGeometry}><meshStandardMaterial color={f.color} roughness={0.82} metalness={0.18} /></mesh>)}
   </group>;
 }
 
@@ -69,7 +69,7 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
     {elements.length > 0 && <OSMFeatures elements={elements} />}
     <Html position={[-14, 4.5, -14]} center distanceFactor={12} style={{ pointerEvents: "none" }}><div className="scene-label">{status === "loading" ? "LOADING OPENSTREETMAP…" : status === "loaded" ? `OSM GIS · ${elements.length} FEATURES` : status === "error" ? "OSM SERVICE UNAVAILABLE" : "NO MAP FEATURES"}</div></Html>
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-      <ringGeometry args={[RADIUS * 0.018, RADIUS * 0.018 + 0.035, 96]} />
+      <ringGeometry args={[RADIUS * WORLD_SCALE, RADIUS * WORLD_SCALE + 0.035, 96]} />
       <meshBasicMaterial color="#52d8e9" transparent opacity={0.6} />
     </mesh>
   </group>;

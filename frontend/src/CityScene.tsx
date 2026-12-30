@@ -114,7 +114,7 @@ function AlphaTwoStreetCharacter(){
   <group position={[0,.08,-22.65]}>
    <mesh position={[-3.1,1.65,0]} castShadow><boxGeometry args={[.42,3.3,.48]}/><meshStandardMaterial color="#d7c6a2"/></mesh>
    <mesh position={[3.1,1.65,0]} castShadow><boxGeometry args={[.42,3.3,.48]}/><meshStandardMaterial color="#d7c6a2"/></mesh>
-   <mesh position={[0,3.05,0]} castShadow><boxGeometry args={[6.6,.62,.58]}/><meshStandardMaterial color="#315b65" roughness:.62/></mesh>
+   <mesh position={[0,3.05,0]} castShadow><boxGeometry args={[6.6,.62,.58]}/><meshStandardMaterial color="#315b65" roughness={.62}/></mesh>
    <Html position={[0,3.08,.32]} center distanceFactor={12} style={{pointerEvents:"none"}}>
     <div style={{fontFamily:"Arial,sans-serif",fontWeight:800,letterSpacing:"2px",fontSize:"13px",whiteSpace:"nowrap",color:"#f4ead4",textShadow:"0 1px 4px #17232b"}}>ALPHA II · GREATER NOIDA</div>
    </Html>
@@ -131,7 +131,7 @@ function AlphaTwoStreetCharacter(){
   </group>)}
   {/* Indian neighbourhood cues: rooftop water tanks and shaded bus-stop shelter */}
   {[-15,-5,5,15].map((x,i)=><group key={"tank"+i} position={[x,3.2, i%2===0?-14:14]}>
-   <mesh position={[0,.2,0]}><cylinderGeometry args={[.3,.32,.4,14]}/><meshStandardMaterial color="#4c8291" roughness:.5/></mesh>
+   <mesh position={[0,.2,0]}><cylinderGeometry args={[.3,.32,.4,14]}/><meshStandardMaterial color="#4c8291" roughness={.5}/></mesh>
    <mesh position={[0,.43,0]}><cylinderGeometry args={[.27,.27,.08,14]}/><meshStandardMaterial color="#9bb7ba"/></mesh>
   </group>)}
   <group position={[9,.08,2.2]}>

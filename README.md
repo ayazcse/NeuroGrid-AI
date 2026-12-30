@@ -104,3 +104,7 @@ The frontend includes a **Data Analytics** workspace with selected-district sign
 - The Data Analytics workspace accepts a UTF-8 CSV up to 2 MB and 20,000 rows for an in-memory analysis preview.
 - It reports column types, missing values, duplicates, numeric descriptive statistics, IQR outliers, row-order trend direction and Pearson correlations.
 - Uploaded data is processed for the request and is not saved by the API. This is an analyst portfolio/demo tool, not a durable data warehouse or scheduled ETL service.
+
+
+## Data Analyst portfolio case study
+See [docs/DATA_ANALYST_CASE_STUDY.md](docs/DATA_ANALYST_CASE_STUDY.md) for the analyst workflow, SQL evidence, recruiter walkthrough, truthful resume bullets and limitations. PostgreSQL query examples are in [backend/sql/analytics_examples.sql](backend/sql/analytics_examples.sql).

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, Building2, ChevronDown, CircleHelp, CloudSun, Command, Cpu, Droplets, Gauge, Layers3, MapPinned, Maximize2, Menu, Radio, Search, Settings2, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart, Bar } from "recharts";
 import CityScene from "./CityScene";
@@ -11,6 +11,14 @@ const districts = [
 ];
 const trend = Array.from({ length: 24 }, (_, i) => ({ time: String(i).padStart(2, "0") + ":00", traffic: 34 + Math.sin(i / 3) * 18 + (i > 7 && i < 11 ? 27 : 0) + (i > 16 && i < 20 ? 22 : 0), energy: 48 + Math.cos(i / 4) * 12 + (i > 17 ? 16 : 0), pollution: 22 + Math.sin(i / 5) * 9 + (i > 7 && i < 12 ? 12 : 0) }));
 const format = (n: number) => Math.round(n).toLocaleString("en-IN");
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+type TelemetryPoint = { timestamp: string; traffic_index: number; energy_index: number; pollution_index: number };
+type Anomaly = { timestamp: string; metric: string; observed: number; baseline_median: number; robust_z_score: number; severity: string };
+async function apiGet<T,>(path: string): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`API ${response.status}`);
+  return response.json() as Promise<T>;
+}
 
 function Metric({ icon: Icon, label, value, unit, change, positive }: any) {
   return <div className="metric-card">
@@ -26,8 +34,26 @@ export default function App() {
   const [energyBoost, setEnergyBoost] = useState(0);
   const [simulation, setSimulation] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
+  const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">("checking");
+  const [apiSummary, setApiSummary] = useState<any>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryPoint[]>([]);
+  const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
+  const [riskData, setRiskData] = useState<any>(null);
+  const [riskLoading, setRiskLoading] = useState(false);
   const district = useMemo(() => districts.find(d => d.id === selected)!, [selected]);
-  const chartData = trend.map(d => ({ ...d, traffic: Math.min(100, d.traffic + trafficBoost), energy: Math.min(100, d.energy + energyBoost) }));
+  useEffect(() => {
+    let active = true;
+    Promise.all([apiGet<any>("/api/analytics/summary"), apiGet<{ data: TelemetryPoint[] }>("/api/telemetry?points=24"), apiGet<{ findings: Anomaly[] }>("/api/anomalies?points=48")])
+      .then(([summary, signals, anomalyResult]) => { if (!active) return; setApiSummary(summary); setTelemetry(signals.data || []); setAnomalies(anomalyResult.findings || []); setApiStatus("online"); })
+      .catch(() => { if (active) setApiStatus("offline"); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true; setRiskLoading(true);
+    apiGet<any>(`/api/risk-score/${selected}`).then(data => { if (active) setRiskData(data); }).catch(() => { if (active) setRiskData(null); }).finally(() => { if (active) setRiskLoading(false); });
+    return () => { active = false; };
+  }, [selected]);
+  const chartData = (telemetry.length ? telemetry.map(point => ({ time: new Date(point.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }), traffic: point.traffic_index, energy: point.energy_index, pollution: point.pollution_index })) : trend).map(d => ({ ...d, traffic: Math.min(100, d.traffic + trafficBoost), energy: Math.min(100, d.energy + energyBoost) }));
 
   return <div className="app-shell">
     <aside className={mobileNav ? "sidebar open" : "sidebar"}>
@@ -42,16 +68,16 @@ export default function App() {
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button><div className="breadcrumb">Workspace <span>/</span> <b>{section}</b></div><div className="top-actions"><div className="live-indicator"><span className="pulse-dot"/> SIMULATION STREAM</div><button className="icon-btn"><Search size={18}/></button><button className="icon-btn notification"><Bell size={18}/><i/></button><div className="top-avatar">NG</div></div></header>
+      <header className="topbar"><button className="icon-btn mobile-menu" onClick={() => setMobileNav(!mobileNav)}><Menu size={19}/></button><div className="breadcrumb">Workspace <span>/</span> <b>{section}</b></div><div className="top-actions"><div className="live-indicator"><span className="pulse-dot"/> {apiStatus === "online" ? "API CONNECTED" : apiStatus === "checking" ? "CONNECTING API" : "DEMO FALLBACK"}</div><button className="icon-btn"><Search size={18}/></button><button className="icon-btn notification"><Bell size={18}/><i/></button><div className="top-avatar">NG</div></div></header>
 
       <div className="page-content">
         <div className="page-heading"><div><div className="eyebrow"><span/> SMART CITY DIGITAL TWIN <span className="version">PLATFORM 1.0</span></div><h1>{section === "Overview" ? "City intelligence, in real time." : section}</h1><p>Unified operational visibility across mobility, environment and urban utilities.</p></div><button className="date-button"><Radio size={15}/> Live demo feed <ChevronDown size={14}/></button></div>
 
         <div className="metric-grid">
-          <Metric icon={Activity} label="Mobility index" value={format(68 + trafficBoost * .25)} unit="/100" change="4.2%" positive />
-          <Metric icon={CloudSun} label="Air quality index" value="42" unit=" AQI" change="2.1%" positive />
-          <Metric icon={Zap} label="Energy demand" value={format(8.42 + energyBoost * .04)} unit=" MW" change="6.8%" positive={false}/>
-          <Metric icon={Droplets} label="Water network" value="96.4" unit="%" change="1.3%" positive />
+          <Metric icon={Activity} label="Mobility index" value={format((apiSummary?.mobility_index ?? 68) + trafficBoost * .25)} unit="/100" change="API" positive />
+          <Metric icon={CloudSun} label="Air quality index" value={format(apiSummary?.air_quality_index ?? 42)} unit=" AQI" change="API" positive />
+          <Metric icon={Zap} label="Energy demand" value={format((apiSummary?.energy_demand_mw ?? 8.42) + energyBoost * .04)} unit=" MW" change="API" positive={false}/>
+          <Metric icon={Droplets} label="Water network" value={format(apiSummary?.water_network_capacity_pct ?? 96.4)} unit="%" change="API" positive />
         </div>
 
         <div className="content-grid">
@@ -62,8 +88,8 @@ export default function App() {
           </section>
 
           <section className="panel district-panel">
-            <div className="panel-header"><div><div className="panel-kicker">DISTRICT INTELLIGENCE</div><h2>{district.name}</h2></div><span className="risk-badge">{district.risk <= 2 ? "LOW RISK" : district.risk === 3 ? "MODERATE" : "ELEVATED"}</span></div>
-            <div className="district-score"><div><span>Composite pressure score</span><strong>{format((district.traffic + district.energy + district.air) / 3)}</strong></div><div className="score-ring"><span>{district.risk}/5</span><small>risk</small></div></div>
+            <div className="panel-header"><div><div className="panel-kicker">DISTRICT INTELLIGENCE</div><h2>{district.name}</h2></div><span className="risk-badge">{riskLoading ? "SCORING…" : (riskData?.risk_band || (district.risk <= 2 ? "LOW" : district.risk === 3 ? "MODERATE" : "HIGH")).toUpperCase()}</span></div>
+            <div className="district-score"><div><span>Composite pressure score</span><strong>{riskData ? format(riskData.risk_score) : format((district.traffic + district.energy + district.air) / 3)}</strong></div><div className="score-ring"><span>{riskData ? format(riskData.risk_score) : `${district.risk}/5`}</span><small>risk score</small></div></div>
             {[["Traffic load", district.traffic + trafficBoost, "#39c8e2"], ["Air quality pressure", district.air, "#d4a75f"], ["Energy utilization", district.energy + energyBoost, "#a88af2"], ["Water capacity", district.water, "#55b9a4"]].map(([label, value, color]: any) => <div className="bar-metric" key={label}><div><span>{label}</span><b>{format(value)}%</b></div><div className="bar-track"><i style={{ width: Math.min(100, value) + "%", background: color }}/></div></div>)}
             <div className="insight-box"><Sparkles size={16}/><div><b>AI operational insight</b><p>{district.risk >= 4 ? "Elevated mobility and energy pressure detected. Review peak-hour demand and dispatch options." : "District operating within expected demo thresholds. Continue monitoring peak-hour patterns."}</p></div></div>
           </section>
@@ -74,6 +100,26 @@ export default function App() {
           <section className="panel scenario-panel"><div className="panel-header"><div><div className="panel-kicker">DECISION SUPPORT</div><h2>Scenario lab</h2></div><span className="beta-tag">WHAT-IF</span></div><p className="scenario-copy">Adjust demand assumptions to explore their effect on district operating pressure.</p><div className="scenario-control"><div><label>Traffic demand shift</label><b>{trafficBoost > 0 ? "+" : ""}{trafficBoost}%</b></div><input type="range" min="-20" max="30" value={trafficBoost} onChange={e => { setTrafficBoost(Number(e.target.value)); setSimulation(true); }}/></div><div className="scenario-control"><div><label>Energy demand shift</label><b>{energyBoost > 0 ? "+" : ""}{energyBoost}%</b></div><input type="range" min="-20" max="30" value={energyBoost} onChange={e => { setEnergyBoost(Number(e.target.value)); setSimulation(true); }}/></div><div className="scenario-result"><div><span>Projected district pressure</span><strong>{format(Math.min(100, (district.traffic + trafficBoost + district.energy + energyBoost + district.air) / 3))}<small>/100</small></strong></div><span className={simulation ? "simulation-tag active" : "simulation-tag"}>{simulation ? "SCENARIO ACTIVE" : "BASELINE"}</span></div><button className="reset-button" onClick={() => { setTrafficBoost(0); setEnergyBoost(0); setSimulation(false); }}>Reset to baseline</button></section>
         </div>
 
+        <div className="insights-grid">
+          <section className="panel anomaly-panel">
+            <div className="panel-header"><div><div className="panel-kicker">MACHINE-ASSISTED MONITORING</div><h2>AI anomaly detection</h2></div><span className="beta-tag">{apiStatus === "online" ? `${anomalies.length} FINDINGS` : "DEMO MODE"}</span></div>
+            <p className="scenario-copy">Robust median-absolute-deviation screening across generated city telemetry. Findings are illustrative, not verified sensor incidents.</p>
+            {apiStatus === "offline" && <div className="api-notice">Backend unavailable. Showing built-in demonstration data. Start FastAPI or configure VITE_API_URL to enable API insights.</div>}
+            {apiStatus === "online" && anomalies.length === 0 && <div className="empty-insight">No observations crossed the current anomaly threshold.</div>}
+            {anomalies.slice(0, 5).map((item, index) => <div className="anomaly-row" key={`${item.timestamp}-${item.metric}-${index}`}>
+              <span className={item.severity === "high" ? "anomaly-severity high" : "anomaly-severity"}>{item.severity.toUpperCase()}</span>
+              <div className="anomaly-main"><b>{item.metric.replace("_index", "").replace("_", " ")}</b><small>{new Date(item.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</small></div>
+              <div className="anomaly-value"><b>{item.observed.toFixed(1)}</b><small>Z {item.robust_z_score.toFixed(2)}</small></div>
+            </div>)}
+          </section>
+          <section className="panel risk-drivers-panel">
+            <div className="panel-header"><div><div className="panel-kicker">EXPLAINABLE AI</div><h2>District risk drivers</h2></div><span className="beta-tag">WEIGHTED INDEX</span></div>
+            <p className="scenario-copy">{district.name} · Transparent component contribution to the district risk score.</p>
+            {riskData?.top_pressure_drivers?.map((driver: any) => <div className="bar-metric" key={driver.component}><div><span>{driver.component.replace("_", " ")}</span><b>{driver.weighted_contribution.toFixed(1)} pts</b></div><div className="bar-track"><i style={{ width: `${Math.min(100, driver.weighted_contribution * 2.5)}%`, background: "#55c8dc" }}/></div></div>)}
+            {!riskData && <div className="empty-insight">{riskLoading ? "Calculating district risk…" : "Risk API unavailable; using local demo profile."}</div>}
+            <div className="api-footnote">Method: explainable_weighted_index_v1 · Synthetic demo data</div>
+          </section>
+        </div>
         <footer className="footer"><span><ShieldCheck size={14}/> DEMONSTRATION ENVIRONMENT · NOT A LIVE MUNICIPAL CONTROL SYSTEM</span><span>NEUROGRID AI <b>•</b> URBAN INTELLIGENCE</span></footer>
       </div>
     </main>

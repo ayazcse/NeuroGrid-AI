@@ -261,3 +261,14 @@ def test_tenant_profile_requires_authentication(monkeypatch):
     monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
     response = client.get("/api/tenant/profile")
     assert response.status_code == 401
+
+def test_telemetry_rejects_non_finite_sensor_values(monkeypatch):
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    for invalid_value in ["NaN", "Infinity", "-Infinity"]:
+        response = client.post("/api/telemetry/ingest", json={
+            "district_id": "plant_a",
+            "metric": "temperature",
+            "value": invalid_value
+        }, headers={"X-API-Key": key})
+        assert response.status_code == 422

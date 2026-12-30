@@ -89,12 +89,13 @@ def test_unknown_district_simulation_returns_404():
 
 
 
-def test_telemetry_ingest_rejects_unknown_district():
+def test_telemetry_ingest_rejects_unknown_district(monkeypatch):
+    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
     response = client.post("/api/telemetry/ingest", json={
         "district_id": "unknown",
         "metric": "temperature",
         "value": 27.5
-    })
+    }, headers={"X-API-Key": "test-secret"})
     assert response.status_code == 404
 
 
@@ -107,8 +108,9 @@ def test_telemetry_ingest_rejects_unknown_metric():
     assert response.status_code == 422
 
 
-def test_telemetry_history_rejects_unknown_district():
-    response = client.get("/api/telemetry/history?district_id=unknown")
+def test_telemetry_history_rejects_unknown_district(monkeypatch):
+    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
+    response = client.get("/api/telemetry/history?district_id=unknown", headers={"X-API-Key": "test-secret"})
     assert response.status_code == 404
 
 

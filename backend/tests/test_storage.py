@@ -80,3 +80,52 @@ def test_batch_insert_rejects_more_than_250_records(monkeypatch):
 def test_empty_batch_is_a_noop(monkeypatch):
     monkeypatch.setattr(storage, "initialize_storage", lambda: pytest.fail("database should not be touched"))
     assert storage.insert_telemetry_batch(tenant_id="acme", records=[]) == []
+
+
+class FakeReadConnection:
+    def __init__(self):
+        self.statement = None
+        self.parameters = None
+
+    def execute(self, statement, parameters):
+        self.statement = str(statement)
+        self.parameters = parameters
+        return []
+
+
+class FakeReadEngine:
+    def __init__(self):
+        self.connection = FakeReadConnection()
+
+    @contextmanager
+    def connect(self):
+        yield self.connection
+
+
+def test_history_query_always_scopes_to_authenticated_tenant(monkeypatch):
+    engine = FakeReadEngine()
+    monkeypatch.setattr(storage, "initialize_storage", lambda: True)
+    monkeypatch.setattr(storage, "_engine", lambda: engine)
+
+    rows = storage.read_telemetry(
+        tenant_id="acme",
+        district_id="plant_a",
+        metric="temperature",
+        start_at="2026-12-01T00:00:00+00:00",
+        end_at="2026-12-31T00:00:00+00:00",
+        limit=75,
+    )
+
+    assert rows == []
+    sql = engine.connection.statement
+    params = engine.connection.parameters
+    assert "tenant_id = :tenant_id" in sql
+    assert "district_id = :district_id" in sql
+    assert "metric = :metric" in sql
+    assert "observed_at >= :start_at" in sql
+    assert "observed_at <= :end_at" in sql
+    assert "ORDER BY observed_at DESC LIMIT :limit" in sql
+    assert params["tenant_id"] == "acme"
+    assert params["district_id"] == "plant_a"
+    assert params["metric"] == "temperature"
+    assert params["limit"] == 75

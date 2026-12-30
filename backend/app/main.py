@@ -10,6 +10,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 from functools import lru_cache
 import os
+from app.storage import storage_enabled, initialize_storage, insert_telemetry, read_telemetry
 
 app = FastAPI(
     title="NeuroGrid AI API",
@@ -32,6 +33,15 @@ DISTRICTS = [
     {"id": "west", "name": "West Residential", "traffic": 34, "aqi": 25, "energy_mw": 1.3, "water_capacity": 69, "risk": "low"},
 ]
 
+class TelemetryIngestRequest(BaseModel):
+    district_id: str = Field(min_length=1, max_length=64)
+    metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"]
+    value: float = Field(ge=-100000, le=100000)
+    unit: str = Field(default="index", min_length=1, max_length=24)
+    observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    source: str = Field(default="customer_api", min_length=1, max_length=120)
+
+
 class ScenarioRequest(BaseModel):
     district_id: str
     traffic_delta: float = Field(default=0, ge=-50, le=100)
@@ -45,6 +55,17 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
+
+
+@app.get("/api/storage/status")
+def storage_status():
+    if not storage_enabled():
+        return {"status": "disabled", "provider": "postgresql", "configured": False}
+    try:
+        initialize_storage()
+        return {"status": "connected", "provider": "postgresql", "configured": True}
+    except Exception:
+        return {"status": "error", "provider": "postgresql", "configured": True}
 
 @app.get("/api/city")
 def city():
@@ -217,3 +238,46 @@ def district_risk_score(district_id: str):
         "method": "explainable_weighted_index_v1",
         "data_mode": "synthetic_demo",
     }
+
+
+
+@app.post("/api/telemetry/ingest", status_code=201)
+def ingest_telemetry(request: TelemetryIngestRequest):
+    """Persist a customer or simulator measurement in PostgreSQL."""
+    if request.district_id not in {district["id"] for district in DISTRICTS}:
+        raise HTTPException(status_code=404, detail="Unknown district")
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    try:
+        record_id = insert_telemetry(
+            district_id=request.district_id,
+            metric=request.metric,
+            value=request.value,
+            unit=request.unit,
+            observed_at=request.observed_at,
+            source=request.source,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
+    return {"id": record_id, "status": "stored", "data_mode": "persisted_customer_or_simulator_input"}
+
+
+@app.get("/api/telemetry/history")
+def telemetry_history(
+    district_id: str | None = None,
+    metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"] | None = None,
+    limit: int = 100,
+):
+    """Read persisted measurements; synthetic demo series are not mixed in."""
+    if district_id and district_id not in {district["id"] for district in DISTRICTS}:
+        raise HTTPException(status_code=404, detail="Unknown district")
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable storage is not configured")
+    limit = max(1, min(limit, 1000))
+    try:
+        rows = read_telemetry(district_id=district_id, metric=metric, limit=limit)
+    except Exception:
+        raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
+    for row in rows:
+        row["observed_at"] = row["observed_at"].isoformat()
+    return {"count": len(rows), "data": rows, "data_mode": "persisted"}

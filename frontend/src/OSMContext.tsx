@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Html } from "@react-three/drei";
-import * as THREE from "three";
+import * as THREE from "three";\nimport { CITY_CENTER, GEO_SCALE, MAP_MAP_RADIUS_METERS_METERS } from "./geoConfig";
 
 type OSMElement = { type: string; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] };
 type OSMResponse = { elements: OSMElement[] };
 
 const CENTER = { lat: 28.6139, lon: 77.2090 }; // Configurable New Delhi sample area
-const RADIUS = 850;\nconst WORLD_SCALE = 0.018;
+const RADIUS = 850;\nconst GEO_SCALE = 0.018;
 
 function project(lat: number, lon: number): [number, number] {
-  const x = (lon - CENTER.lon) * 111320 * Math.cos(CENTER.lat * Math.PI / 180);
+  const x = (lon - CITY_CENTER.lon) * 111320 * Math.cos(CITY_CENTER.lat * Math.PI / 180);
   const z = -(lat - CENTER.lat) * 110540;
   return [x * WORLD_SCALE, z * WORLD_SCALE];
 }

@@ -128,8 +128,17 @@ export default function App() {
   ];
   const setLayer = (key: keyof typeof layers) => {
     const nextValue = !layers[key];
-    setLayers(prev => ({ ...prev, [key]: nextValue }));
+    setLayers(prev => ({
+      ...prev,
+      [key]: nextValue,
+      ...(key === "air" && nextValue ? { flood: false } : {}),
+      ...(key === "flood" && nextValue ? { air: false } : {})
+    }));
     if ((key === "air" || key === "flood") && nextValue) setHeatmap(false);
+  };
+  const handleHeatmapChange = (value: boolean) => {
+    setHeatmap(value);
+    if (value) setLayers(prev => ({ ...prev, air: false, flood: false }));
   };
 
   return <div className="app-shell command-shell">
@@ -165,7 +174,7 @@ export default function App() {
               <div className="period-switch">{["1h","6h","24h","7d"].map(p=><button key={p} className={period===p?"selected":""} onClick={()=>setPeriod(p)}>{p}</button>)}</div>
             </div>
             <div className="city-stage">
-              <Suspense fallback={<div className="city-canvas">Loading 3D city scene…</div>}><CityScene districts={districts} selectedId={selected} onSelect={setSelected} heatmap={heatmap} onHeatmapChange={setHeatmap} layers={layers}/></Suspense>
+              <Suspense fallback={<div className="city-canvas">Loading 3D city scene…</div>}><CityScene districts={districts} selectedId={selected} onSelect={setSelected} heatmap={heatmap} onHeatmapChange={handleHeatmapChange} layers={layers}/></Suspense>
               <div className="zone-filter"><span>City zones</span>{["All","Central","North","East","West"].map((z,i)=><button key={z} className={zone===z?"selected":""} onClick={()=>{setZone(z);if(i>0)setSelected(districts[i-1].id);}}>{z}</button>)}</div>
               <div className="stage-traffic-card"><b>Traffic flow</b><div className="mini-spark"><svg viewBox="0 0 160 42" preserveAspectRatio="none"><path d="M0 32 C18 29 17 17 33 24 S52 34 67 19 S86 26 103 12 S125 22 140 7 S153 14 160 3" fill="none" stroke="#20d7ed" strokeWidth="2.5"/></svg></div><strong>{format(apiSummary?.mobility_index ?? 68)}% <em>▲ 3.5%</em></strong></div>
               <div className="stage-district-tag tag-central"><CheckCircle2/><span><b>{zoneDistrict.name}</b><small>{Math.max(0,100-zoneDistrict.risk*2)}% <em>Healthy</em></small></span></div>

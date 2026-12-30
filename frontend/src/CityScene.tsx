@@ -251,7 +251,7 @@ function SelectableCityAssets({onInspect,selectedId}:{onInspect:(asset:CityAsset
   {asset.id==="mosque-central"&&<group>
    <mesh position={[0,.12,0]}><boxGeometry args={[4.8,.22,4.2]}/><meshStandardMaterial color="#b9c7bd"/></mesh>
    <mesh position={[0,1.02,0]} castShadow><boxGeometry args={[3.55,1.65,3.1]}/><meshStandardMaterial color="#d8d9c9"/></mesh>
-   <mesh position={[0,1.95,0]}><sphereGeometry args={[1.05,24,12,0,Math.PI*2,0,Math.PI/2]}/><meshStandardMaterial color="#4b9b9a" metalness:.12 roughness:.4/></mesh>
+   <mesh position={[0,1.95,0]}><sphereGeometry args={[1.05,24,12,0,Math.PI*2,0,Math.PI/2]}/><meshStandardMaterial color="#4b9b9a" metalness={.12} roughness={.4}/></mesh>
    <mesh position={[0,2.93,0]}><sphereGeometry args={[.12,12,8]}/><meshStandardMaterial color="#d9b66e" metalness:.35/></mesh>
    {[-1,1].map(x=><group key={x} position={[x*1.95,.15,-1.45]}><mesh position={[0,1.45,0]} castShadow><cylinderGeometry args={[.22,.3,2.9,12]}/><meshStandardMaterial color="#d6d8c9"/></mesh><mesh position={[0,3.05,0]}><coneGeometry args={[.3,.55,12]}/><meshStandardMaterial color="#4b9b9a"/></mesh><mesh position={[0,3.42,0]}><sphereGeometry args={[.08,10,8]}/><meshStandardMaterial color="#d9b66e"/></mesh></group>)}
    <mesh position={[0,.62,1.57]}><boxGeometry args={[.9,1.05,.08]}/><meshStandardMaterial color="#6a8f91"/></mesh>
@@ -260,7 +260,7 @@ function SelectableCityAssets({onInspect,selectedId}:{onInspect:(asset:CityAsset
    <mesh position={[0,.12,0]}><boxGeometry args={[4.8,.22,4.2]}/><meshStandardMaterial color="#c5b79f"/></mesh>
    <mesh position={[0,.95,0]} castShadow><boxGeometry args={[3.45,1.45,3.05]}/><meshStandardMaterial color="#d7b27f"/></mesh>
    <mesh position={[0,2.15,0]}><cylinderGeometry args={[.22,1.45,2.5,8]}/><meshStandardMaterial color="#bd7954"/></mesh>
-   <mesh position={[0,3.48,0]}><coneGeometry args={[.32,.58,8]}/><meshStandardMaterial color="#d5ad63" metalness:.25/></mesh>
+   <mesh position={[0,3.48,0]}><coneGeometry args={[.32,.58,8]}/><meshStandardMaterial color="#d5ad63" metalness={.25}/></mesh>
    <mesh position={[0,1.02,1.56]}><boxGeometry args={[.82,1.15,.08]}/><meshStandardMaterial color="#9b6049"/></mesh>
    {[-1,1].map(x=><mesh key={x} position={[x*1.12,.85,1.58]}><cylinderGeometry args={[.11,.11,1.35,10]}/><meshStandardMaterial color="#c18d5e"/></mesh>)}
   </group>}
@@ -319,6 +319,20 @@ function DeliveryTrucks(){
   <mesh castShadow><boxGeometry args={[1.35,.48,.58]}/><meshStandardMaterial color={i?"#e0e4dc":"#d4e0e2"}/></mesh>
   <mesh position={[.57,.04,0]}><boxGeometry args={[.38,.38,.55]}/><meshStandardMaterial color={i?"#d49c56":"#399db5"}/></mesh>
   {[-.42,.42].map(x=>[-.25,.25].map(z=><mesh key={x+":"+z} position={[x,-.24,z]} rotation={[Math.PI/2,0,0]}><cylinderGeometry args={[.11,.11,.07,12]}/><meshStandardMaterial color="#151d23"/></mesh>))}
+ </group>)}</group>;
+}
+
+function SchoolStudents(){
+ const group=useRef<THREE.Group>(null);
+ useFrame(state=>{if(group.current){group.current.children.forEach((student,i)=>{student.position.x=14.1+((i%4)*.62)+Math.sin(state.clock.elapsedTime*.55+i)*.12;student.position.z=-17.1+Math.floor(i/4)*.72+Math.cos(state.clock.elapsedTime*.6+i)*.1;});}});
+ const skin=["#b97855","#d39a72","#9b654a","#e0b18b"];
+ return <group ref={group}>{Array.from({length:8},(_,i)=><group key={i} position={[14.1+(i%4)*.62,.18,-17.1+Math.floor(i/4)*.72]} scale={.78}>
+  <mesh position={[0,.43,0]} castShadow><capsuleGeometry args={[.105,.32,4,8]}/><meshStandardMaterial color={i%2?"#f0eee5":"#e8edf0"}/></mesh>
+  <mesh position={[0,.74,0]}><sphereGeometry args={[.105,12,10]}/><meshStandardMaterial color={skin[i%4]}/></mesh>
+  <mesh position={[0,.22,0]}><boxGeometry args={[.2,.22,.14]}/><meshStandardMaterial color="#263d59"/></mesh>
+  <mesh position={[0,.44,-.13]}><boxGeometry args={[.2,.25,.08]}/><meshStandardMaterial color={i%2?"#243f62":"#a33e3e"}/></mesh>
+  <mesh position={[.16,.43,-.02]}><boxGeometry args={[.09,.25,.1]}/><meshStandardMaterial color="#b97845"/></mesh>
+  <mesh position={[0,.86,-.02]}><sphereGeometry args={[.11,10,8]}/><meshStandardMaterial color={i%3===0?"#25272b":"#49372d"}/></mesh>
  </group>)}</group>;
 }
 
@@ -389,7 +403,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showSensors && <SensorNetwork districts={districts} />}
       {trafficVisible && <TrafficFleet />}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
-      {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /></>}
+      {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />

@@ -60,6 +60,46 @@ def initialize_storage() -> bool:
             CREATE INDEX IF NOT EXISTS ix_telemetry_tenant_district_metric_time
             ON telemetry_records (tenant_id, district_id, metric, observed_at DESC)
         """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS automation_rules (
+                id BIGSERIAL PRIMARY KEY,
+                tenant_id VARCHAR(64) NOT NULL,
+                rule_id VARCHAR(64) NOT NULL,
+                name VARCHAR(100) NOT NULL,
+                metric VARCHAR(64) NOT NULL,
+                operator VARCHAR(2) NOT NULL,
+                threshold DOUBLE PRECISION NOT NULL,
+                severity VARCHAR(16) NOT NULL DEFAULT 'warning',
+                enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                CONSTRAINT uq_automation_rule_tenant_id UNIQUE (tenant_id, rule_id)
+            )
+        """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS automation_alerts (
+                id BIGSERIAL PRIMARY KEY,
+                tenant_id VARCHAR(64) NOT NULL,
+                telemetry_record_id BIGINT NOT NULL REFERENCES telemetry_records(id) ON DELETE CASCADE,
+                rule_id VARCHAR(64) NOT NULL,
+                district_id VARCHAR(64) NOT NULL,
+                metric VARCHAR(64) NOT NULL,
+                observed_value DOUBLE PRECISION NOT NULL,
+                operator VARCHAR(2) NOT NULL,
+                threshold DOUBLE PRECISION NOT NULL,
+                severity VARCHAR(16) NOT NULL,
+                observed_at TIMESTAMPTZ NOT NULL,
+                status VARCHAR(16) NOT NULL DEFAULT 'open',
+                acknowledged_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                CONSTRAINT uq_automation_alert_per_event UNIQUE (tenant_id, telemetry_record_id, rule_id),
+                CONSTRAINT ck_automation_alert_status CHECK (status IN ('open', 'acknowledged'))
+            )
+        """))
+        conn.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_automation_alerts_tenant_status_time
+            ON automation_alerts (tenant_id, status, observed_at DESC)
+        """))
     return True
 
 
@@ -144,3 +184,135 @@ def read_telemetry(*, tenant_id: str, district_id: str | None, metric: str | Non
             FROM telemetry_records
         """ + where + " ORDER BY observed_at DESC LIMIT :limit"), params)
         return [dict(row._mapping) for row in rows]
+
+
+
+def upsert_automation_rule(*, tenant_id: str, rule: dict) -> dict:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    engine = _engine()
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            INSERT INTO automation_rules
+                (tenant_id, rule_id, name, metric, operator, threshold, severity, enabled)
+            VALUES
+                (:tenant_id, :rule_id, :name, :metric, :operator, :threshold, :severity, :enabled)
+            ON CONFLICT (tenant_id, rule_id) DO UPDATE SET
+                name = EXCLUDED.name,
+                metric = EXCLUDED.metric,
+                operator = EXCLUDED.operator,
+                threshold = EXCLUDED.threshold,
+                severity = EXCLUDED.severity,
+                enabled = EXCLUDED.enabled,
+                updated_at = NOW()
+            RETURNING rule_id, name, metric, operator, threshold, severity, enabled, created_at, updated_at
+        """), {"tenant_id": tenant_id, **rule})
+        row = result.mappings().one()
+        return dict(row)
+
+
+def list_automation_rules(*, tenant_id: str) -> list[dict]:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    engine = _engine()
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT rule_id, name, metric, operator, threshold, severity, enabled, created_at, updated_at
+            FROM automation_rules
+            WHERE tenant_id = :tenant_id
+            ORDER BY created_at ASC, rule_id ASC
+        """), {"tenant_id": tenant_id}).mappings()
+        return [dict(row) for row in rows]
+
+
+def evaluate_stored_rules(*, tenant_id: str, telemetry_record_id: int, district_id: str,
+                          metric: str, value: float, observed_at) -> list[dict]:
+    """Evaluate active tenant rules and persist one idempotent alert per event/rule pair."""
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    engine = _engine()
+    comparisons = {
+        ">": lambda actual, limit: actual > limit,
+        ">=": lambda actual, limit: actual >= limit,
+        "<": lambda actual, limit: actual < limit,
+        "<=": lambda actual, limit: actual <= limit,
+        "==": lambda actual, limit: actual == limit,
+    }
+    matched = []
+    with engine.begin() as conn:
+        rows = conn.execute(text("""
+            SELECT rule_id, name, metric, operator, threshold, severity
+            FROM automation_rules
+            WHERE tenant_id = :tenant_id AND metric = :metric AND enabled = TRUE
+        """), {"tenant_id": tenant_id, "metric": metric}).mappings()
+        for rule in rows:
+            if not comparisons[rule["operator"]](value, float(rule["threshold"])):
+                continue
+            result = conn.execute(text("""
+                INSERT INTO automation_alerts
+                    (tenant_id, telemetry_record_id, rule_id, district_id, metric,
+                     observed_value, operator, threshold, severity, observed_at)
+                VALUES
+                    (:tenant_id, :telemetry_record_id, :rule_id, :district_id, :metric,
+                     :observed_value, :operator, :threshold, :severity, :observed_at)
+                ON CONFLICT (tenant_id, telemetry_record_id, rule_id) DO NOTHING
+                RETURNING id
+            """), {
+                "tenant_id": tenant_id,
+                "telemetry_record_id": telemetry_record_id,
+                "rule_id": rule["rule_id"],
+                "district_id": district_id,
+                "metric": metric,
+                "observed_value": value,
+                "operator": rule["operator"],
+                "threshold": rule["threshold"],
+                "severity": rule["severity"],
+                "observed_at": observed_at,
+            })
+            created = result.first()
+            if created:
+                matched.append({
+                    "alert_id": int(created[0]),
+                    "rule_id": rule["rule_id"],
+                    "rule_name": rule["name"],
+                    "metric": metric,
+                    "observed_value": value,
+                    "operator": rule["operator"],
+                    "threshold": float(rule["threshold"]),
+                    "severity": rule["severity"],
+                    "district_id": district_id,
+                    "observed_at": observed_at.isoformat(),
+                    "status": "open",
+                })
+    return matched
+
+
+def list_automation_alerts(*, tenant_id: str, status: str, limit: int) -> list[dict]:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    engine = _engine()
+    where_status = "" if status == "all" else " AND status = :status"
+    params = {"tenant_id": tenant_id, "limit": limit}
+    if status != "all":
+        params["status"] = status
+    with engine.connect() as conn:
+        rows = conn.execute(text("""
+            SELECT id, rule_id, district_id, metric, observed_value, operator, threshold,
+                   severity, observed_at, status, acknowledged_at, created_at
+            FROM automation_alerts
+            WHERE tenant_id = :tenant_id
+        """ + where_status + " ORDER BY observed_at DESC, id DESC LIMIT :limit"), params).mappings()
+        return [dict(row) for row in rows]
+
+
+def acknowledge_automation_alert(*, tenant_id: str, alert_id: int) -> bool:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    engine = _engine()
+    with engine.begin() as conn:
+        result = conn.execute(text("""
+            UPDATE automation_alerts
+            SET status = 'acknowledged', acknowledged_at = NOW()
+            WHERE tenant_id = :tenant_id AND id = :alert_id AND status = 'open'
+        """), {"tenant_id": tenant_id, "alert_id": alert_id})
+        return result.rowcount > 0

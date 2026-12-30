@@ -1,0 +1,73 @@
+# NeuroGrid AI — System Architecture
+
+## System context
+
+NeuroGrid AI is currently a hosted demonstration / pilot-foundation application. It is **not connected to a municipal control network or a customer IoT installation** by default.
+
+```mermaid
+flowchart LR
+    U[Operator browser] --> UI[React + TypeScript dashboard]
+    UI --> SC[Three.js / React Three Fiber city twin]
+    UI --> API[FastAPI service]
+    SC -. optional GIS query .-> OSM[OpenStreetMap Overpass]
+    API --> DEMO[Generated demonstration signals]
+    API --> ML[Random Forest + seasonal baseline evaluation]
+    API --> RISK[Explainable risk and anomaly analytics]
+    API --> SIM[Scenario calculator]
+    API --> AUTH[Tenant API-key resolver]
+    AUTH --> PG[(Optional PostgreSQL)]
+    DEV[Customer IoT / gateway] -->|HTTPS + X-API-Key| API
+    UI -->|Public read-only demo requests| API
+```
+
+## Frontend
+
+- React, TypeScript and Vite render the operator workspace.
+- Three.js / React Three Fiber renders a procedural city scene, selectable district areas, buildings, roads, vehicles, lighting, bridge / waterway and synthetic sensor nodes.
+- An optional OSM context layer fetches building footprints and selected roads from the public Overpass API. The scene has a procedural fallback if that service is unavailable.
+- District air-quality and water-stress overlays use illustrative district values. They are not live air monitoring or flood forecasts.
+- 3D and chart vendors are split into separate bundles and the city scene is lazy-loaded.
+
+## API and analytics
+
+| Endpoint | Purpose | Data / access |
+|---|---|---|
+| `GET /health` | Liveness check | Public |
+| `GET /api/city` | Sample city and districts | Synthetic demo |
+| `GET /api/telemetry` | Historical sample series | Synthetic demo |
+| `GET /api/analytics/summary` | Overview indicators | Synthetic demo |
+| `GET /api/anomalies` | Robust MAD anomaly analysis | Synthetic demo |
+| `GET /api/risk-score/{district_id}` | Explainable weighted risk index | Synthetic demo |
+| `POST /api/simulate` | What-if scenario calculation | Synthetic demo |
+| `GET /api/forecast/{metric}` | Random Forest forecast and holdout evaluation | Synthetic demo training data |
+| `GET /api/model/health` | Per-metric evaluation metadata | Synthetic demo training data |
+| `GET /api/storage/status` | Database configuration / connectivity | Public status only |
+| `GET /api/tenant/profile` | Tenant integration capabilities | Tenant API key required |
+| `POST /api/telemetry/ingest` | Persist a sensor measurement | Tenant API key + PostgreSQL required |
+| `POST /api/telemetry/ingest/batch` | Atomic batch, maximum 250 records | Tenant API key + PostgreSQL required |
+| `GET /api/telemetry/history` | Tenant-isolated history query | Tenant API key + PostgreSQL required |
+
+The forecasting pipeline uses a chronological holdout split and reports MAE, RMSE, R², and a seasonal hour-of-week baseline MAE. The residual-based uncertainty band is illustrative. Replace synthetic training data with approved, quality-checked customer history and validate calibration before using predictions operationally.
+
+## Tenant telemetry trust boundary
+
+- The integration gateway sends `X-API-Key` over HTTPS. Browser JavaScript must never hold tenant API credentials.
+- `TENANT_API_KEYS` is a secret JSON map of high-entropy API keys to tenant IDs. The tenant ID is resolved server-side; callers cannot choose a tenant through a request body or query parameter.
+- PostgreSQL inserts include the resolved tenant ID. History queries always filter by tenant ID before optional site, metric and time filters.
+- Optional source `event_id` values provide idempotent retries. A partial unique index is scoped to tenant ID.
+- Batch inputs are bounded (1–250), timestamps require timezone information, event IDs must be unique within a batch, and the multi-row insert is committed in one database transaction.
+- If `DATABASE_URL` is absent, telemetry persistence endpoints return a service-unavailable response rather than silently presenting generated demo data as stored records.
+
+## Deployment topology
+
+- Frontend static site: Render, root directory `frontend`.
+- Backend API: Render web service, root directory `backend`, health path `/health`.
+- CORS is restricted to the hosted frontend origin.
+- PostgreSQL is optional and must be a dedicated NeuroGrid-owned managed database; configure it through `DATABASE_URL`.
+- Configure `TENANT_API_KEYS` through the backend service's secret environment-variable store. Example-only values live in `backend/.env.example`.
+
+## Current limitations and release boundary
+
+The default deployment has no NeuroGrid-owned PostgreSQL database and no approved live data connector. The public UI displays demonstration signals. Tenant auth and persistence code are implemented and covered by CI, but customer storage has not been exercised against a live PostgreSQL instance.
+
+Before a pilot, provision the dedicated database, configure and rotate tenant keys, test migrations against that instance, connect a customer-approved feed, and complete tenant-isolation / backup / restore checks. Before commercial production, complete the security, privacy, operational, data-licensing and real-world model-validation gates in [Product Readiness](PRODUCT_READINESS.md).

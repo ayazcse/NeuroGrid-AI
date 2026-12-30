@@ -80,7 +80,7 @@ function TrafficFleet() {
   return <>{cars.map((car, i) => <Vehicle key={i} {...car} />)}</>;
 }
 
-function District({ district, selected, onSelect, heatmap }: { district: District; selected: boolean; onSelect: () => void; heatmap: boolean }) {
+function District({ district, selected, onSelect, heatmap, showBuildings }: { district: District; selected: boolean; onSelect: () => void; heatmap: boolean; showBuildings: boolean }) {
   const buildings = useMemo(() => Array.from({ length: 22 }, (_, i) => ({
     x: district.x + ((i % 5) - 2) * 0.88,
     z: district.z + (Math.floor(i / 5) - 2) * 0.9,
@@ -94,7 +94,7 @@ function District({ district, selected, onSelect, heatmap }: { district: Distric
       <planeGeometry args={[5.7, 5.7]} />
       <meshBasicMaterial color={heatmap ? district.risk >= 4 ? "#ef775f" : "#32c5d9" : accent} transparent opacity={heatmap ? 0.19 : selected ? 0.14 : 0.035} side={THREE.DoubleSide} />
     </mesh>
-    {buildings.map((b, i) => <Building key={i} {...b} selected={selected} seed={i + district.risk} onClick={onSelect} />)}
+    {showBuildings && buildings.map((b, i) => <Building key={i} {...b} selected={selected} seed={i + district.risk} onClick={onSelect} />)}
     <mesh position={[district.x, 0.065, district.z]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[3.05, 3.11, 72]} /><meshBasicMaterial color={accent} transparent opacity={selected ? 0.95 : 0.4} /></mesh>
     <Html position={[district.x, 5.1, district.z]} center distanceFactor={13} style={{ pointerEvents: "none" }}>
       <div className="scene-label">{district.name.toUpperCase()} · {district.risk}/5</div>
@@ -190,9 +190,9 @@ function CityAssets() {
 export default function CityScene({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
   const [heatmap, setHeatmap] = useState(false);
   const [trafficVisible, setTrafficVisible] = useState(true);
-  const [osmVisible, setOsmVisible] = useState(false);
+  const [osmVisible, setOsmVisible] = useState(true);
   return <div className="city-canvas">
-    <div className="twin-controls"><button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(v => !v)}>◈ Risk heatmap</button><button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button><button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>⌖ OSM GIS</button><span className="twin-quality">{osmVisible ? "OPENSTREETMAP · GIS LAYER" : "3D SPATIAL ENGINE · INTERACTIVE"}</span></div>
+    <div className="twin-controls"><button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(v => !v)}>◈ Risk heatmap</button><button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic flow</button><button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button><span className="twin-quality">{osmVisible ? "OPENSTREETMAP · GIS LAYER" : "3D SPATIAL ENGINE · INTERACTIVE"}</span></div>
     <Canvas camera={{ position: [20, 22, 23], fov: 39 }} shadows dpr={[1, 1.7]} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <color attach="background" args={["#06111d"]} />
       <fog attach="fog" args={["#06111d", 32, 66]} />
@@ -207,15 +207,17 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
         <mesh position={[-18 + i * 2, 0.006, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[0.025, 42]} /><meshBasicMaterial color="#1b4654" transparent opacity={0.3} /></mesh>
         <mesh position={[0, 0.007, -18 + i * 2]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[42, 0.025]} /><meshBasicMaterial color="#1b4654" transparent opacity={0.3} /></mesh>
       </group>)}
+      {!osmVisible && <>
       <Road x={0} z={0} length={40} horizontal />
       <Road x={0} z={0} length={40} horizontal={false} />
       <Road x={0} z={-8} length={38} horizontal />
       <Road x={0} z={8} length={38} horizontal />
       <Road x={-8} z={0} length={38} horizontal={false} />
       <Road x={8} z={0} length={38} horizontal={false} />
-      <CityAssets />
+      </>}
+      {!osmVisible && <CityAssets />}
       <OSMContext enabled={osmVisible} />
-      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} />)}
+      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} showBuildings={!osmVisible} />)}
       {trafficVisible && <TrafficFleet />}
       <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.08}>
         <mesh position={[0, 0.55, 0]}><torusGeometry args={[0.7, 0.025, 8, 64]} /><meshBasicMaterial color="#48d8e8" /></mesh>

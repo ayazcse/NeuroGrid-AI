@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from functools import lru_cache
 import os
@@ -212,26 +212,44 @@ def _trained_demo_model(metric: str):
     holdout_predictions = model.predict(X_test)
     holdout_residuals = y_test - holdout_predictions
     residual_std = float(np.std(holdout_residuals, ddof=1))
-    return model, float(mean_absolute_error(y_test, holdout_predictions)), len(X_train), len(X_test), residual_std
+
+    # Compare with a simple hour-of-week seasonal mean using training rows only.
+    train_hours = hours[:len(X_train)]
+    seasonal_profile = np.full(168, float(np.mean(y_train)))
+    for hour_bucket in range(168):
+        bucket_values = y_train[(train_hours.astype(int) % 168) == hour_bucket]
+        if len(bucket_values):
+            seasonal_profile[hour_bucket] = float(np.mean(bucket_values))
+    seasonal_baseline = np.asarray([seasonal_profile[int(v) % 168] for v in X_test[:, 1]])
+    model_mae = float(mean_absolute_error(y_test, holdout_predictions))
+    baseline_mae = float(mean_absolute_error(y_test, seasonal_baseline))
+    evaluation = {
+        "mae": round(model_mae, 3),
+        "rmse": round(float(np.sqrt(mean_squared_error(y_test, holdout_predictions))), 3),
+        "r2": round(float(r2_score(y_test, holdout_predictions)), 4),
+        "baseline_mae": round(baseline_mae, 3),
+        "skill_vs_seasonal_baseline_pct": round((1 - model_mae / baseline_mae) * 100, 2) if baseline_mae > 0 else 0.0,
+    }
+    return model, evaluation, len(X_train), len(X_test), residual_std
 
 
 @app.get("/api/forecast/{metric}")
 def forecast(metric: Literal["traffic", "energy", "pollution"], horizon: int = 24):
     horizon = max(1, min(horizon, 72))
-    model, mae, training_rows, test_rows, residual_std = _trained_demo_model(metric)
+    model, evaluation, training_rows, test_rows, residual_std = _trained_demo_model(metric)
     future_hours = np.arange(24 * 120, 24 * 120 + horizon, dtype=float)
     features = np.column_stack([future_hours % 24, future_hours % (24 * 7), np.sin(2 * np.pi * future_hours / 24), np.sin(2 * np.pi * future_hours / (24 * 7)), future_hours / (24 * 120)])
     predictions = np.clip(model.predict(features), 0, 100)
     values = [{"step": i + 1, "prediction": round(float(v), 2), "lower": round(float(max(0, v - 1.96 * residual_std)), 2), "upper": round(float(min(100, v + 1.96 * residual_std)), 2)} for i, v in enumerate(predictions)]
-    return {"metric": metric, "horizon": horizon, "model": "random_forest_synthetic_demo", "evaluation": {"mae": round(mae, 3), "holdout_rows": test_rows, "training_rows": training_rows}, "predictions": values, "data_mode": "synthetic_demo", "note": "Random Forest trained and evaluated on reproducible synthetic telemetry. Replace with validated customer sensor history before operational use."}
+    return {"metric": metric, "horizon": horizon, "model": "random_forest_synthetic_demo", "evaluation": {**evaluation, "holdout_rows": test_rows, "training_rows": training_rows}, "predictions": values, "data_mode": "synthetic_demo", "note": "Random Forest trained and evaluated on reproducible synthetic telemetry. Replace with validated customer sensor history before operational use."}
 
 
 @app.get("/api/model/health")
 def model_health():
     metrics = {}
     for metric in ("traffic", "energy", "pollution"):
-        _, mae, train_rows, test_rows, _ = _trained_demo_model(metric)
-        metrics[metric] = {"model": "random_forest_synthetic_demo", "mae": round(mae, 3), "training_rows": train_rows, "holdout_rows": test_rows}
+        _, evaluation, train_rows, test_rows, _ = _trained_demo_model(metric)
+        metrics[metric] = {"model": "random_forest_synthetic_demo", **evaluation, "training_rows": train_rows, "holdout_rows": test_rows}
     return {"status": "ready", "training_data": "synthetic_demo", "metrics": metrics, "production_ready": False}
 
 @app.get("/api/anomalies")

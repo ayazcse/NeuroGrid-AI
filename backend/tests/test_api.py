@@ -140,6 +140,35 @@ def test_customer_telemetry_rejects_invalid_ingest_key(monkeypatch):
 
 
 def test_customer_telemetry_requires_key_for_history(monkeypatch):
-    monkeypatch.setenv("API_INGEST_KEY", "test-secret")
+    monkeypatch.setenv("API_INGEST_KEY", "test-secret-012345678901234567890123456789")
     response = client.get("/api/telemetry/history")
     assert response.status_code == 401
+
+def test_tenant_key_configuration_rejects_short_credentials(monkeypatch):
+    monkeypatch.setenv("TENANT_API_KEYS", '{"tiny":"acme"}')
+    response = client.get("/api/telemetry/history")
+    assert response.status_code == 503
+
+
+def test_invalid_customer_site_identifier_is_rejected(monkeypatch):
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", '{"' + key + '":"acme"}')
+    response = client.post("/api/telemetry/ingest", json={
+        "district_id": "../other-tenant",
+        "metric": "temperature",
+        "value": 27.5
+    }, headers={"X-API-Key": key})
+    assert response.status_code == 422
+
+
+def test_tenant_key_authentication_selects_correct_tenant(monkeypatch):
+    import app.main as main
+    key_a = "tenant-a-secret-0123456789012345678901234"
+    key_b = "tenant-b-secret-0123456789012345678901234"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key_a: "acme", key_b: "contoso"}))
+    monkeypatch.setattr(main, "storage_enabled", lambda: True)
+    captured = {}
+    monkeypatch.setattr(main, "read_telemetry", lambda **kwargs: captured.update(kwargs) or [])
+    response = client.get("/api/telemetry/history", headers={"X-API-Key": key_b})
+    assert response.status_code == 200
+    assert captured["tenant_id"] == "contoso"

@@ -1,6 +1,6 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Html, Float, Stars, ContactShadows } from "@react-three/drei";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
@@ -143,8 +143,8 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
       <Road x={-8} z={0} length={38} horizontal={false} />
       <Road x={8} z={0} length={38} horizontal={false} />
       <CityAssets />
-      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={false} />)}
-      <TrafficFleet />
+      {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} />)}
+      {trafficVisible && <TrafficFleet />}
       <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.08}>
         <mesh position={[0, 0.55, 0]}><torusGeometry args={[0.7, 0.025, 8, 64]} /><meshBasicMaterial color="#48d8e8" /></mesh>
       </Float>

@@ -125,8 +125,24 @@ function Terrain() {
   return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow><meshStandardMaterial color="#263f43" roughness={0.98} /></mesh>;
 }
 
-export default function CityScene({ districts, selectedId, onSelect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void }) {
-  const [heatmap, setHeatmap] = useState(false);
+type LayerVisibility = { buildings: boolean; roads: boolean; green: boolean; flood: boolean; air: boolean; sensors: boolean };
+type CitySceneProps = {
+  districts: District[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  heatmap?: boolean;
+  onHeatmapChange?: (value: boolean) => void;
+  layers?: Partial<LayerVisibility>;
+};
+
+export default function CityScene({ districts, selectedId, onSelect, heatmap: controlledHeatmap, onHeatmapChange, layers }: CitySceneProps) {
+  const [localHeatmap, setLocalHeatmap] = useState(false);
+  const heatmap = controlledHeatmap ?? localHeatmap;
+  const setHeatmap = (value: boolean) => onHeatmapChange ? onHeatmapChange(value) : setLocalHeatmap(value);
+  const showBuildings = layers?.buildings ?? true;
+  const showRoads = layers?.roads ?? true;
+  const showGreen = layers?.green ?? true;
+  const showDistricts = (layers?.sensors ?? true) || (layers?.flood ?? false) || (layers?.air ?? false) || heatmap;
   const [trafficVisible, setTrafficVisible] = useState(true);
   const [osmVisible, setOsmVisible] = useState(false);
   return <div className="city-canvas">
@@ -145,10 +161,10 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
       <Stars radius={100} depth={45} count={500} factor={2.5} saturation={0.1} fade speed={0.12} />
       <Terrain />
-      <RoadNetwork />
-      <GreenSpaces />
-      <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />
-      <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} heatmap={heatmap} />
+      {showRoads && <RoadNetwork />}
+      {showGreen && <GreenSpaces />}
+      {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
+      {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} heatmap={heatmap || Boolean(layers?.flood || layers?.air)} />}
       {trafficVisible && <TrafficFleet />}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />

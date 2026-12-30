@@ -62,12 +62,13 @@ function OperationalWorkspace({ section, districts, selected, onSelect, trafficB
     return () => { active = false; };
   }, [section, metric, horizon, selected]);
   const handleCsvUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     setUploadError("");
     setUploadedAnalysis(null);
-    if (!file.name.toLowerCase().endsWith(".csv")) { setUploadError("Select a .csv file."); event.currentTarget.value = ""; return; }
-    if (file.size > 2 * 1024 * 1024) { setUploadError("CSV upload limit is 2 MB."); event.currentTarget.value = ""; return; }
+    if (!file.name.toLowerCase().endsWith(".csv")) { setUploadError("Select a .csv file."); input.value = ""; return; }
+    if (file.size > 2 * 1024 * 1024) { setUploadError("CSV upload limit is 2 MB."); input.value = ""; return; }
     setUploadBusy(true);
     try {
       const content = await file.text();
@@ -83,7 +84,7 @@ function OperationalWorkspace({ section, districts, selected, onSelect, trafficB
       setUploadError(e.message || "Could not analyze this CSV file.");
     } finally {
       setUploadBusy(false);
-      event.currentTarget.value = "";
+      input.value = "";
     }
   };
   const runScenario = async () => {

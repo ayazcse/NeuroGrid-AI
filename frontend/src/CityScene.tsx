@@ -2,6 +2,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Html, Float, Stars, ContactShadows } from "@react-three/drei";
 import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import OSMContext from "./OSMContext";
 
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 
@@ -142,7 +143,7 @@ export default function CityScene({ districts, selectedId, onSelect }: { distric
       <Road x={0} z={8} length={38} horizontal />
       <Road x={-8} z={0} length={38} horizontal={false} />
       <Road x={8} z={0} length={38} horizontal={false} />
-      <CityAssets />
+      <CityAssets />\n      <OSMContext enabled={osmVisible} />
       {districts.map(d => <District key={d.id} district={d} selected={selectedId === d.id} onSelect={() => onSelect(d.id)} heatmap={heatmap} />)}
       {trafficVisible && <TrafficFleet />}
       <Float speed={0.8} rotationIntensity={0.04} floatIntensity={0.08}>

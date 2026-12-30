@@ -71,6 +71,8 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
         const z = bz + (row - 1) * 2.35 + Math.cos(seed) * 0.24;
         // Keep four corner plots clear for visible civic landmarks.
         if (Math.abs(x)>15.7 && Math.abs(z)>15.7) continue;
+        // Reserve three small civic plots for the community worship landmarks.
+        if ([[0,16],[0,-16],[16,0]].some(([px,pz])=>Math.hypot(x-px,z-pz)<3.25)) continue;
         const district = districts.reduce((best,d)=>Math.hypot(d.x-x,d.z-z)<Math.hypot(best.x-x,best.z-z)?d:best,districts[0]);
         const centrality=Math.max(0,1-Math.hypot(x,z)/30);
         const style=Math.abs(seed)%6;
@@ -215,7 +217,10 @@ const extraAssets: CityAsset[] = [
   {id:"school-east",name:"Riverside Public School",category:"Education campus",status:"Demo operational",description:"Visible school campus with classroom wings, courtyard, playground and planted perimeter.",metrics:[["Campus blocks","3"],["Playground","Included"],["Occupancy","Demo data"]],position:[16,.08,-16],color:"#d9b36f"},
   {id:"park-east",name:"Riverside Central Park",category:"Public green space",status:"Demo operational",description:"Neighbourhood park with lawn, loop paths, trees, benches, lights and children's play zone.",metrics:[["Tree clusters","12"],["Walking loop","420 m"],["Area","Demo model"]],position:[16,.08,16],color:"#46a77d"},
   {id:"pond-west",name:"Community Lake Gardens",category:"Urban lake and promenade",status:"Demo monitored",description:"Landscaped water body with curved promenade, planted edges and seating.",metrics:[["Water level","Demo"],["Quality index","92 / 100"],["Monitoring","2 demo nodes"]],position:[-16,.08,16],color:"#55b9d0"},
-  {id:"homes-west",name:"Garden Homes Estate",category:"Residential neighbourhood",status:"Demo occupied",description:"Residential street with detached homes, driveways, boundary walls and front gardens.",metrics:[["Homes","3 visible"],["Building types","Detached"],["Occupancy","Demo data"]],position:[-16,.08,-16],color:"#d1a16e"}
+  {id:"homes-west",name:"Garden Homes Estate",category:"Residential neighbourhood",status:"Demo occupied",description:"Residential street with detached homes, driveways, boundary walls and front gardens.",metrics:[["Homes","3 visible"],["Building types","Detached"],["Occupancy","Demo data"]],position:[-16,.08,-16],color:"#d1a16e"},
+  {id:"mosque-central",name:"Community Mosque",category:"Place of worship",status:"Civic landmark · demo model",description:"A neighbourhood mosque with a central dome, minaret, courtyard and accessible pedestrian approach.",metrics:[["Landmark type","Mosque"],["Public access","Illustrative"],["Occupancy","Not monitored"]],position:[0,.08,16],color:"#69a9b8"},
+  {id:"temple-north",name:"Neighbourhood Temple",category:"Place of worship",status:"Civic landmark · demo model",description:"A neighbourhood temple with a stepped shikhara tower, entrance porch and landscaped forecourt.",metrics:[["Landmark type","Hindu temple"],["Public access","Illustrative"],["Occupancy","Not monitored"]],position:[0,.08,-16],color:"#d6a15d"},
+  {id:"church-east",name:"Community Church",category:"Place of worship",status:"Civic landmark · demo model",description:"A community church with a pitched roof, bell tower, stained-glass style windows and an open forecourt.",metrics:[["Landmark type","Church"],["Public access","Illustrative"],["Occupancy","Not monitored"]],position:[16,.08,0],color:"#9aabc0"}
 ];
 
 function TreeModel({position,scale=1}:{position:[number,number,number];scale?:number}){
@@ -242,6 +247,31 @@ function SelectableCityAssets({onInspect,selectedId}:{onInspect:(asset:CityAsset
    <mesh position={[0,.18,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[1.72,48]}/><meshPhysicalMaterial color="#2686a0" roughness={.16} metalness={.18} clearcoat={.9}/></mesh>
    <mesh position={[0,.2,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[1.78,2,48]}/><meshStandardMaterial color="#c6b68d"/></mesh>
    {[-2,2].map(x=><TreeModel key={x} position={[x,.16,-1.5]} scale={.72}/>)}{Array.from({length:8},(_,i)=><mesh key={i} position={[Math.cos(i*Math.PI/4)*1.9,.35,Math.sin(i*Math.PI/4)*1.9]}><cylinderGeometry args={[.025,.04,.35,5]}/><meshStandardMaterial color="#8d9c60"/></mesh>)}
+  </group>}
+  {asset.id==="mosque-central"&&<group>
+   <mesh position={[0,.12,0]}><boxGeometry args={[4.8,.22,4.2]}/><meshStandardMaterial color="#b9c7bd"/></mesh>
+   <mesh position={[0,1.02,0]} castShadow><boxGeometry args={[3.55,1.65,3.1]}/><meshStandardMaterial color="#d8d9c9"/></mesh>
+   <mesh position={[0,1.95,0]}><sphereGeometry args={[1.05,24,12,0,Math.PI*2,0,Math.PI/2]}/><meshStandardMaterial color="#4b9b9a" metalness:.12 roughness:.4/></mesh>
+   <mesh position={[0,2.93,0]}><sphereGeometry args={[.12,12,8]}/><meshStandardMaterial color="#d9b66e" metalness:.35/></mesh>
+   {[-1,1].map(x=><group key={x} position={[x*1.95,.15,-1.45]}><mesh position={[0,1.45,0]} castShadow><cylinderGeometry args={[.22,.3,2.9,12]}/><meshStandardMaterial color="#d6d8c9"/></mesh><mesh position={[0,3.05,0]}><coneGeometry args={[.3,.55,12]}/><meshStandardMaterial color="#4b9b9a"/></mesh><mesh position={[0,3.42,0]}><sphereGeometry args={[.08,10,8]}/><meshStandardMaterial color="#d9b66e"/></mesh></group>)}
+   <mesh position={[0,.62,1.57]}><boxGeometry args={[.9,1.05,.08]}/><meshStandardMaterial color="#6a8f91"/></mesh>
+  </group>}
+  {asset.id==="temple-north"&&<group>
+   <mesh position={[0,.12,0]}><boxGeometry args={[4.8,.22,4.2]}/><meshStandardMaterial color="#c5b79f"/></mesh>
+   <mesh position={[0,.95,0]} castShadow><boxGeometry args={[3.45,1.45,3.05]}/><meshStandardMaterial color="#d7b27f"/></mesh>
+   <mesh position={[0,2.15,0]}><cylinderGeometry args={[.22,1.45,2.5,8]}/><meshStandardMaterial color="#bd7954"/></mesh>
+   <mesh position={[0,3.48,0]}><coneGeometry args={[.32,.58,8]}/><meshStandardMaterial color="#d5ad63" metalness:.25/></mesh>
+   <mesh position={[0,1.02,1.56]}><boxGeometry args={[.82,1.15,.08]}/><meshStandardMaterial color="#9b6049"/></mesh>
+   {[-1,1].map(x=><mesh key={x} position={[x*1.12,.85,1.58]}><cylinderGeometry args={[.11,.11,1.35,10]}/><meshStandardMaterial color="#c18d5e"/></mesh>)}
+  </group>}
+  {asset.id==="church-east"&&<group>
+   <mesh position={[0,.12,0]}><boxGeometry args={[4.8,.22,4.2]}/><meshStandardMaterial color="#b9c2c8"/></mesh>
+   <mesh position={[0,1.02,0]} castShadow><boxGeometry args={[3.55,1.8,3.1]}/><meshStandardMaterial color="#c6cbd0"/></mesh>
+   <mesh position={[0,2.12,0]}><coneGeometry args={[2.55,1.15,4]}/><meshStandardMaterial color="#536c7b"/></mesh>
+   <mesh position={[0,2.35,-1.12]}><boxGeometry args={[.85,2.6,.85]}/><meshStandardMaterial color="#bfc8ce"/></mesh>
+   <mesh position={[0,3.78,-1.12]}><coneGeometry args={[.68,.9,4]}/><meshStandardMaterial color="#536c7b"/></mesh>
+   <mesh position={[0,4.32,-1.12]}><boxGeometry args={[.08,.5,.08]}/><meshStandardMaterial color="#d6b36f"/></mesh>
+   {[-1,1].map(x=><mesh key={x} position={[x*1.1,1.05,1.57]}><boxGeometry args={[.42,.78,.05]}/><meshBasicMaterial color={x<0?"#6b9db1":"#c68e67"}/></mesh>)}
   </group>}
   {asset.id==="homes-west"&&<group>
    <mesh position={[0,.08,0]}><boxGeometry args={[5.2,.16,4.8]}/><meshStandardMaterial color="#8a9a79"/></mesh>

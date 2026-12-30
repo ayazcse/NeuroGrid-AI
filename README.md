@@ -27,9 +27,10 @@ Map geometry is queried from the OpenStreetMap Overpass API. © OpenStreetMap co
 PostgreSQL persistence is optional and is enabled by setting `DATABASE_URL` on the API service. The backend normalizes Render PostgreSQL URL formats and applies an idempotent telemetry schema upgrade on first use. Endpoints:
 - `GET /api/storage/status` — reports whether PostgreSQL is configured and reachable.
 - `POST /api/telemetry/ingest` — validates and stores one customer measurement.
+- `POST /api/telemetry/ingest/batch` — atomically commits 1–250 sensor measurements per request; partial batches are not returned as successful.
 - `GET /api/telemetry/history` — reads only the authenticated tenant's persisted records.
 
-Supported metrics: traffic, energy, pollution, temperature, humidity, water pressure, and vibration. Customer site/district IDs are tenant-defined identifiers, not restricted to the built-in demo districts.
+Supported metrics: traffic, energy, pollution, temperature, humidity, water pressure, and vibration. Customer site/district IDs are tenant-defined identifiers, not restricted to the built-in demo districts. Timestamps must be timezone-aware; batches are capped at 250 records.
 
 **Multi-tenant authentication:** configure `TENANT_API_KEYS` as a JSON object mapping each high-entropy API key (at least 32 characters) to a tenant identifier, for example `{"replace-with-a-unique-32+-character-secret":"tenant-acme"}`. Send the key using the `X-API-Key` header. The API resolves the tenant from the credential and applies tenant filtering to every history query and insert. `API_INGEST_KEY` is retained only as a backward-compatible single-tenant mode; do not use it for multi-customer deployments. Never commit real secrets.
 

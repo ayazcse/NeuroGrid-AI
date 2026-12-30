@@ -397,13 +397,23 @@ async def analyze_uploaded_csv(request: Request):
     content_type = request.headers.get("content-type", "").lower()
     if "text/csv" not in content_type and "application/csv" not in content_type:
         raise HTTPException(status_code=415, detail="Send the file as text/csv")
-    raw = await request.body()
+    max_upload_bytes = 2 * 1024 * 1024
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > max_upload_bytes:
+                raise HTTPException(status_code=413, detail="CSV upload limit is 2 MB")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > max_upload_bytes:
+            raise HTTPException(status_code=413, detail="CSV upload limit is 2 MB")
+        raw.extend(chunk)
     if not raw:
         raise HTTPException(status_code=400, detail="CSV file is empty")
-    if len(raw) > 2 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV upload limit is 2 MB")
     try:
-        csv_text = raw.decode("utf-8-sig")
+        csv_text = bytes(raw).decode("utf-8-sig")
     except UnicodeDecodeError:
         raise HTTPException(status_code=422, detail="CSV must use UTF-8 encoding")
     try:

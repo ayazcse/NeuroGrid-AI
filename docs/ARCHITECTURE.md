@@ -83,3 +83,7 @@ The forecasting pipeline uses a chronological holdout split and reports MAE, RMS
 The default deployment has no NeuroGrid-owned PostgreSQL database and no approved live data connector. The public UI displays demonstration signals. Tenant auth and persistence code are implemented and covered by CI, but customer storage has not been exercised against a live PostgreSQL instance.
 
 Before a pilot, provision the dedicated database, configure and rotate tenant keys, test migrations against that instance, connect a customer-approved feed, and complete tenant-isolation / backup / restore checks. Before commercial production, complete the security, privacy, operational, data-licensing and real-world model-validation gates in [Product Readiness](PRODUCT_READINESS.md).
+
+
+## Analyst query examples
+PostgreSQL CTE, percentile, ranking, rolling-window, lag and cross-metric correlation examples are documented in [../backend/sql/analytics_examples.sql](../backend/sql/analytics_examples.sql). These are query examples for customer-configured PostgreSQL, not queries run against a live customer database in the hosted demo.

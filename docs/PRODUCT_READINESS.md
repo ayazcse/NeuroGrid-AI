@@ -13,6 +13,8 @@ The default hosted experience is a **demonstration environment**. Generated tele
 
 ## What is implemented
 
+- [x] Bounded in-memory CSV analysis preview with data-quality checks, descriptive statistics, IQR outliers, row-order trends and Pearson correlations; uploaded records are not persisted.
+
 - [x] Tenant-scoped automation rules, persisted alert history, ingestion-triggered evaluation and alert acknowledgement in the optional PostgreSQL schema/API.
 
 - [x] Data Analytics workspace with descriptive statistics, variability, P95 and trend summaries across labelled synthetic telemetry.

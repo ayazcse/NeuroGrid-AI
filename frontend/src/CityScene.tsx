@@ -85,7 +85,7 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
   return <>{blocks.map((b) => <Building key={b.seed} {...b} selected={selectedId === b.district.id} onClick={() => onSelect(b.district.id)} />)}</>;
 }
 
-type EmergencyMode = "off" | "fire" | "flood" | "evacuation";
+type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
 
 function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
   const pulse = useRef<THREE.Mesh>(null);
@@ -96,7 +96,7 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
     }
   });
   if (mode === "off") return null;
-  const incident: [number, number, number] = mode === "fire" ? [0, .2, 0] : [10, .2, 10];
+  const incident: [number, number, number] = mode === "fire" ? [0, .2, 0] : mode === "road" ? [-10, .2, 10] : [10, .2, 10];
   const routePoints: [number, number, number][] = mode === "fire"
     ? [[0,.18,0],[-5,.18,0],[-10,.18,-5],[-15,.18,-10],[-16,.18,-16]]
     : [[10,.18,10],[10,.18,5],[5,.18,0],[0,.18,-5],[-5,.18,-10],[-16,.18,-16]];
@@ -110,7 +110,7 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
       <meshBasicMaterial color={mode === "flood" ? "#238fc0" : "#d94e42"} transparent opacity={.7}/>
     </mesh>
     <Html position={[incident[0],1.45,incident[2]]} center distanceFactor={16}>
-      <div style={{background:"#172631",border:"1px solid #ff806c",borderRadius:6,padding:"5px 8px",color:"#fff",font:"700 10px Arial",whiteSpace:"nowrap",letterSpacing:".5px"}}>{mode === "fire" ? "FIRE INCIDENT · SIMULATED" : mode === "flood" ? "WATERLOGGING · SIMULATED" : "EVACUATION ACTIVE"}</div>
+      <div style={{background:"#172631",border:"1px solid #ff806c",borderRadius:6,padding:"5px 8px",color:"#fff",font:"700 10px Arial",whiteSpace:"nowrap",letterSpacing:".5px"}}>{mode === "fire" ? "FIRE INCIDENT · SIMULATED" : mode === "flood" ? "WATERLOGGING · SIMULATED" : mode === "crowd" ? "CROWD BUILD-UP · SIMULATED" : mode === "road" ? "ROAD DAMAGE · SIMULATED" : "EVACUATION ACTIVE"}</div>
     </Html>
     {routePoints.slice(0,-1).map((p,i)=>{
       const q=routePoints[i+1], dx=q[0]-p[0], dz=q[2]-p[2], length=Math.hypot(dx,dz);
@@ -182,7 +182,7 @@ function TrafficSignals({ mode, emergencyPriority }: { mode: TrafficMode; emerge
     const onWestboundLeg = z === 0 && x <= 0 && x >= -20;
     const onNorthboundLeg = x === 0 && z >= 0 && z <= 20;
     const priorityMode: TrafficMode | null = emergencyPriority
-      ? onWestboundLeg ? "east-west" : onNorthboundLeg ? "north-south" : null
+      ? onAmbulanceCorridor ? "east-west" : null
       : null;
     return <TrafficSignal key={x + ":" + z} x={x} z={z} mode={priorityMode ?? mode} />;
   }))}</group>;
@@ -212,7 +212,40 @@ function TrafficFleet({ mode, density }: { mode: TrafficMode; density: number })
   return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} />)}</>;
 }
 
-function AlphaTwoStreetCharacter(){
+
+function HospitalNode() {
+  return <group position={[20,.08,10]}>
+    <mesh position={[0,.95,0]} castShadow><boxGeometry args={[4.2,1.9,3.2]}/><meshStandardMaterial color="#e4e9e8" roughness={.72}/></mesh>
+    <mesh position={[0,2.02,0]}><boxGeometry args={[4.35,.18,3.35]}/><meshStandardMaterial color="#66818b"/></mesh>
+    <mesh position={[0,1.15,1.62]}><boxGeometry args={[.72,.9,.06]}/><meshStandardMaterial color="#b9dce1"/></mesh>
+    <mesh position={[0,1.72,1.68]}><boxGeometry args={[.16,.55,.04]}/><meshBasicMaterial color="#d64e4b"/></mesh>
+    <mesh position={[0,1.72,1.7]}><boxGeometry args={[.55,.16,.04]}/><meshBasicMaterial color="#d64e4b"/></mesh>
+    <Html position={[0,2.55,0]} center distanceFactor={15}><div style={{background:"#17333c",border:"1px solid #73d7e6",padding:"5px 9px",borderRadius:5,color:"#e9fbff",font:"700 11px Arial",whiteSpace:"nowrap"}}>NEUROGRID COMMUNITY HOSPITAL</div></Html>
+  </group>;
+}
+function CrowdIncident({ active }: { active: boolean }) {
+  const people = useRef<(THREE.Group|null)[]>([]);
+  useFrame(state => people.current.forEach((g,i) => {
+    if (!g) return;
+    const a = i * 2.399 + state.clock.elapsedTime * .12;
+    const r = 1.1 + (i % 5) * .23;
+    g.position.set(10 + Math.cos(a)*r,.12,10 + Math.sin(a)*r);
+  }));
+  if (!active) return null;
+  return <group>{Array.from({length:22},(_,i)=><group key={i} ref={el=>{people.current[i]=el;}}>
+    <mesh position={[0,.35,0]}><capsuleGeometry args={[.11,.32,4,8]}/><meshStandardMaterial color={["#d7a16d","#4e8394","#c7c9c2","#a85c4e"][i%4]}/></mesh>
+    <mesh position={[0,.69,0]}><sphereGeometry args={[.105,10,8]}/><meshStandardMaterial color="#bd896a"/></mesh>
+  </group>)}</group>;
+}
+function RoadDamageOverlay({ active }: { active: boolean }) {
+  if (!active) return null;
+  return <group position={[-10,.13,10]}>
+    <mesh rotation={[-Math.PI/2,0,0]}><circleGeometry args={[1.45,9]}/><meshBasicMaterial color="#e85c50" transparent opacity={.58}/></mesh>
+    {Array.from({length:5},(_,i)=><mesh key={i} position={[(i-2)*.35,.035,Math.sin(i*1.7)*.3]} rotation={[0,i*.55,0]}><boxGeometry args={[.12,.04,.9]}/><meshStandardMaterial color="#242b30"/></mesh>)}
+    <Html position={[0,1.3,0]} center distanceFactor={15}><div style={{background:"#402522",border:"1px solid #f07865",padding:"4px 7px",borderRadius:5,color:"#fff",font:"700 10px Arial",whiteSpace:"nowrap"}}>POTHOLE · ROAD BLOCK</div></Html>
+  </group>;
+}
+\nfunction AlphaTwoStreetCharacter(){
  return <group>
   {/* Alpha II sector-entry marker */}
   <group position={[0,.08,-22.65]}>
@@ -515,7 +548,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [trafficMode, setTrafficMode] = useState<TrafficMode>("adaptive");
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
-  const emergencyPriority = emergencyMode === "evacuation" || emergencyMode === "fire";
+  const emergencyPriority = emergencyMode === "evacuation" || emergencyMode === "fire" || emergencyMode === "flood";
   const [osmVisible, setOsmVisible] = useState(false);
   const [asset, setAsset] = useState<CityAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -526,7 +559,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
-      <button className={emergencyMode !== "off" ? "twin-control active" : "twin-control"} onClick={() => setEmergencyMode(m => m === "off" ? "fire" : m === "fire" ? "flood" : m === "flood" ? "evacuation" : "off")}>⚠ Response: {emergencyMode === "off" ? "OFF" : emergencyMode.toUpperCase()}</button>
+      <button className={emergencyMode !== "off" ? "twin-control active" : "twin-control"} onClick={() => setEmergencyMode(m => m === "off" ? "fire" : m === "fire" ? "flood" : m === "flood" ? "evacuation" : m === "evacuation" ? "crowd" : m === "crowd" ? "road" : "off")}>⚠ Incident: {emergencyMode === "off" ? "OFF" : emergencyMode.toUpperCase()}</button>
       <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
       <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
@@ -541,7 +574,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <directionalLight position={[18, 28, 12]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
       <Terrain />
-      {showRoads && <RoadNetwork />}
+      {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />
       {showRoads && <WaterwayAndBridge />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}

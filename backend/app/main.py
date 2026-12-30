@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 from typing import Literal
+import json
 import math
+import re
 import numpy as np
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -36,7 +38,7 @@ DISTRICTS = [
 ]
 
 class TelemetryIngestRequest(BaseModel):
-    district_id: str = Field(min_length=1, max_length=64)
+    district_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
     metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"]
     value: float = Field(ge=-100000, le=100000)
     unit: str = Field(default="index", min_length=1, max_length=24)
@@ -44,14 +46,41 @@ class TelemetryIngestRequest(BaseModel):
     source: str = Field(default="customer_api", min_length=1, max_length=120)
 
 
-def require_ingest_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
-    """Protect customer-data endpoints; no configured key means writes stay disabled."""
-    expected = os.getenv("API_INGEST_KEY", "").strip()
-    if not expected:
+def _configured_tenant_keys() -> list[tuple[str, str]]:
+    """Load customer credentials from secrets; keys are never exposed in API responses."""
+    raw = os.getenv("TENANT_API_KEYS", "").strip()
+    if raw:
+        try:
+            mapping = json.loads(raw)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=503, detail="Tenant API key configuration is invalid")
+        if not isinstance(mapping, dict) or not mapping:
+            raise HTTPException(status_code=503, detail="Tenant API key configuration is invalid")
+        credentials = [(str(key), str(tenant)) for key, tenant in mapping.items()]
+    else:
+        # Backward-compatible single-tenant mode. Use TENANT_API_KEYS for customer isolation.
+        legacy = os.getenv("API_INGEST_KEY", "").strip()
+        credentials = [(legacy, "default")] if legacy else []
+    if not credentials:
         raise HTTPException(status_code=503, detail="Secure telemetry ingestion is not configured")
-    if not x_api_key or not hmac.compare_digest(x_api_key, expected):
-        raise HTTPException(status_code=401, detail="Invalid or missing API key")
-    return True
+    for key, tenant in credentials:
+        if len(key) < 32 or len(key) > 256 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", tenant):
+            raise HTTPException(status_code=503, detail="Tenant API key configuration is invalid")
+    return credentials
+
+
+def require_ingest_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> str:
+    """Authenticate the request and resolve its isolated tenant identifier."""
+    credentials = _configured_tenant_keys()
+    if not x_api_key:
+        raise HTTPException(status_code=401, detail="Missing API key")
+    matched_tenant = None
+    for candidate, tenant_id in credentials:
+        if hmac.compare_digest(x_api_key, candidate):
+            matched_tenant = tenant_id
+    if matched_tenant is None:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    return matched_tenant
 
 
 class ScenarioRequest(BaseModel):
@@ -254,14 +283,13 @@ def district_risk_score(district_id: str):
 
 
 @app.post("/api/telemetry/ingest", status_code=201)
-def ingest_telemetry(request: TelemetryIngestRequest, _authorized: bool = Depends(require_ingest_key)):
+def ingest_telemetry(request: TelemetryIngestRequest, tenant_id: str = Depends(require_ingest_key)):
     """Persist a customer or simulator measurement in PostgreSQL; requires X-API-Key."""
-    if request.district_id not in {district["id"] for district in DISTRICTS}:
-        raise HTTPException(status_code=404, detail="Unknown district")
     if not storage_enabled():
         raise HTTPException(status_code=503, detail="Durable storage is not configured")
     try:
         record_id = insert_telemetry(
+            tenant_id=tenant_id,
             district_id=request.district_id,
             metric=request.metric,
             value=request.value,
@@ -271,7 +299,7 @@ def ingest_telemetry(request: TelemetryIngestRequest, _authorized: bool = Depend
         )
     except Exception:
         raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
-    return {"id": record_id, "status": "stored", "data_mode": "persisted_customer_or_simulator_input"}
+    return {"id": record_id, "status": "stored", "tenant_id": tenant_id, "data_mode": "persisted_customer_or_simulator_input"}
 
 
 @app.get("/api/telemetry/history")
@@ -279,18 +307,16 @@ def telemetry_history(
     district_id: str | None = None,
     metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"] | None = None,
     limit: int = 100,
-    _authorized: bool = __import__("fastapi").Depends(require_ingest_key),
+    tenant_id: str = Depends(require_ingest_key),
 ):
     """Read persisted measurements; requires X-API-Key and never mixes synthetic demo series."""
-    if district_id and district_id not in {district["id"] for district in DISTRICTS}:
-        raise HTTPException(status_code=404, detail="Unknown district")
     if not storage_enabled():
         raise HTTPException(status_code=503, detail="Durable storage is not configured")
     limit = max(1, min(limit, 1000))
     try:
-        rows = read_telemetry(district_id=district_id, metric=metric, limit=limit)
+        rows = read_telemetry(tenant_id=tenant_id, district_id=district_id, metric=metric, limit=limit)
     except Exception:
         raise HTTPException(status_code=503, detail="Telemetry storage is temporarily unavailable")
     for row in rows:
         row["observed_at"] = row["observed_at"].isoformat()
-    return {"count": len(rows), "data": rows, "data_mode": "persisted"}
+    return {"count": len(rows), "data": rows, "tenant_id": tenant_id, "data_mode": "persisted"}

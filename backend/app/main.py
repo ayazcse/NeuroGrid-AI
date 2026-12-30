@@ -185,6 +185,104 @@ def health():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
+# Provider-backed live weather feed. This is real external observation data,
+# kept separate from the synthetic city simulation and never used as a fallback.
+_LIVE_WEATHER_CACHE = {"expires_at": 0.0, "payload": None}
+
+@app.get("/api/live/weather")
+async def live_weather():
+    """Return current provider observations for Alpha II, Greater Noida."""
+    import time
+    now = time.time()
+    cached = _LIVE_WEATHER_CACHE.get("payload")
+    if cached and now < _LIVE_WEATHER_CACHE.get("expires_at", 0):
+        return {**cached, "cache": "hit"}
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=4.0)) as client:
+            geo = await client.get(
+                "https://geocoding-api.open-meteo.com/v1/search",
+                params={"name": "Alpha II, Greater Noida", "count": 10, "language": "en", "format": "json"},
+            )
+            geo.raise_for_status()
+            results = geo.json().get("results") or []
+            # Prefer a Greater Noida / Gautam Buddha Nagar result, never silently
+            # substitute a different city if the requested locality is unresolved.
+            match = next(
+                (item for item in results
+                 if "greater noida" in (item.get("name", "") + " " + item.get("admin2", "") + " " + item.get("admin1", "")).lower()),
+                None,
+            )
+            if match is None:
+                raise RuntimeError("Alpha II / Greater Noida could not be resolved by the geocoding provider")
+            weather = await client.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": match["latitude"],
+                    "longitude": match["longitude"],
+                    "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m",
+                    "timezone": "Asia/Kolkata",
+                },
+            )
+            weather.raise_for_status()
+            body = weather.json()
+            current = body.get("current")
+            if not current or not current.get("time"):
+                raise RuntimeError("Weather provider returned no current observation")
+            payload = {
+                "status": "LIVE",
+                "provider": "Open-Meteo",
+                "data_mode": "provider_live_observations",
+                "location": {
+                    "requested": "Alpha II, Greater Noida, India",
+                    "resolved_name": match.get("name"),
+                    "admin1": match.get("admin1"),
+                    "admin2": match.get("admin2"),
+                    "latitude": match["latitude"],
+                    "longitude": match["longitude"],
+                },
+                "observed_at": current["time"],
+                "timezone": body.get("timezone", "Asia/Kolkata"),
+                "current": current,
+                "units": body.get("current_units", {}),
+                "attribution": "Weather data by Open-Meteo",
+                "cache_seconds": 60,
+            }
+            _LIVE_WEATHER_CACHE["payload"] = payload
+            _LIVE_WEATHER_CACHE["expires_at"] = now + 60
+            return {**payload, "cache": "miss"}
+    except Exception as exc:
+        # No synthetic fallback: unavailable means unavailable.
+        return {
+            "status": "OFFLINE",
+            "provider": "Open-Meteo",
+            "data_mode": "unavailable",
+            "location": "Alpha II, Greater Noida, India",
+            "observed_at": None,
+            "error": str(exc)[:240],
+        }
+
+
+@app.get("/api/live/status")
+def live_status():
+    """Expose feed readiness without disclosing credentials or secret values."""
+    tomtom_configured = bool(os.getenv("TOMTOM_API_KEY", "").strip())
+    return {
+        "platform": "NeuroGrid AI",
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "feeds": {
+            "weather": {"provider": "Open-Meteo", "mode": "provider_live_observations", "endpoint": "/api/live/weather"},
+            "traffic": {"provider": "TomTom", "mode": "configured" if tomtom_configured else "awaiting_api_key", "credential_present": tomtom_configured},
+            "vehicle_gps": {"mode": "awaiting_authorized_device_telemetry", "endpoint": "/api/telemetry/ingest"},
+            "crowd_cameras": {"mode": "awaiting_authorized_camera_feed"},
+            "water_sensors": {"mode": "awaiting_sensor_telemetry"},
+            "ambulance_dispatch": {"mode": "awaiting_authorized_dispatch_integration"},
+        },
+        "storage": {"provider": "PostgreSQL", "configured": storage_enabled()},
+        "simulation": {"mode": "synthetic_demo", "kept_separate_from_live_feeds": True},
+    }
+
+
 @app.get("/api/storage/status")
 def storage_status():
     if not storage_enabled():

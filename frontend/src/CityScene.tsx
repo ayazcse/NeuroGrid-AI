@@ -246,10 +246,10 @@ function DistrictOverlays({ districts, selectedId, onSelect, mode }: { districts
 type CityAsset = { id: string; name: string; category: string; status: string; description: string; metrics: [string, string][]; position: [number, number, number]; color: string };
 
 const extraAssets: CityAsset[] = [
-  {id:"school-east",name:"Riverside Public School",category:"Education campus",status:"Demo operational",description:"Visible school campus with classroom wings, courtyard, playground and planted perimeter.",metrics:[["Campus blocks","3"],["Playground","Included"],["Occupancy","Demo data"]],position:[17.4,.08,-17.4],color:"#d9b36f"},
-  {id:"park-east",name:"Riverside Central Park",category:"Public green space",status:"Demo operational",description:"Neighbourhood park with lawn, loop paths, trees, benches, lights and children's play zone.",metrics:[["Tree clusters","12"],["Walking loop","420 m"],["Area","Demo model"]],position:[17.4,.08,17.4],color:"#46a77d"},
-  {id:"pond-west",name:"Community Lake Gardens",category:"Urban lake and promenade",status:"Demo monitored",description:"Landscaped water body with curved promenade, planted edges and seating.",metrics:[["Water level","Demo"],["Quality index","92 / 100"],["Monitoring","2 demo nodes"]],position:[-17.4,.08,17.4],color:"#55b9d0"},
-  {id:"homes-west",name:"Garden Homes Estate",category:"Residential neighbourhood",status:"Demo occupied",description:"Residential street with detached homes, driveways, boundary walls and front gardens.",metrics:[["Homes","3 visible"],["Building types","Detached"],["Occupancy","Demo data"]],position:[-17.4,.08,-17.4],color:"#d1a16e"}
+  {id:"school-east",name:"Riverside Public School",category:"Education campus",status:"Demo operational",description:"Visible school campus with classroom wings, courtyard, playground and planted perimeter.",metrics:[["Campus blocks","3"],["Playground","Included"],["Occupancy","Demo data"]],position:[16,.08,-16],color:"#d9b36f"},
+  {id:"park-east",name:"Riverside Central Park",category:"Public green space",status:"Demo operational",description:"Neighbourhood park with lawn, loop paths, trees, benches, lights and children's play zone.",metrics:[["Tree clusters","12"],["Walking loop","420 m"],["Area","Demo model"]],position:[16,.08,16],color:"#46a77d"},
+  {id:"pond-west",name:"Community Lake Gardens",category:"Urban lake and promenade",status:"Demo monitored",description:"Landscaped water body with curved promenade, planted edges and seating.",metrics:[["Water level","Demo"],["Quality index","92 / 100"],["Monitoring","2 demo nodes"]],position:[-16,.08,16],color:"#55b9d0"},
+  {id:"homes-west",name:"Garden Homes Estate",category:"Residential neighbourhood",status:"Demo occupied",description:"Residential street with detached homes, driveways, boundary walls and front gardens.",metrics:[["Homes","3 visible"],["Building types","Detached"],["Occupancy","Demo data"]],position:[-16,.08,-16],color:"#d1a16e"}
 ];
 
 function TreeModel({position,scale=1}:{position:[number,number,number];scale?:number}){
@@ -303,7 +303,7 @@ function AnimatedPeopleAndCycles(){
   riders.current.forEach((g,i)=>{if(g){g.position.set(((t*1.05+i*13)%44)-22,.13,i%2?-11.08:11.08);g.rotation.y=i%2?Math.PI:0;}});
  });
  return <group>
-  {Array.from({length:10},(_,i)=><group key={"walker"+i} ref={el=>{walkers.current[i]=el;}}>
+  {Array.from({length:20},(_,i)=><group key={"walker"+i} ref={el=>{walkers.current[i]=el;}}>
    <mesh position={[0,.38,0]} castShadow><capsuleGeometry args={[.105,.34,4,8]}/><meshStandardMaterial color={["#d7e4e7","#d4a06d","#4d8fa1","#c8c6b8","#b66c5d"][i%5]}/></mesh>
    <mesh position={[0,.72,0]}><sphereGeometry args={[.105,12,10]}/><meshStandardMaterial color="#c99575"/></mesh>
    <mesh position={[-.13,.38,0]}><capsuleGeometry args={[.035,.24,3,6]}/><meshStandardMaterial color="#c99575"/></mesh>

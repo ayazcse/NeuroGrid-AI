@@ -48,8 +48,10 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
 export default function OSMContext({ enabled }: { enabled: boolean }) {
   const [elements, setElements] = useState<OSMElement[]>([]);
   const [status, setStatus] = useState("idle");
+  const requested = useRef(false);
   useEffect(() => {
-    if (!enabled || elements.length || status === "loading") return;
+    if (!enabled || elements.length || requested.current) return;
+    requested.current = true;
     let cancelled = false;
     const latDelta = RADIUS / 110540;
     const lonDelta = RADIUS / (111320 * Math.cos(CENTER.lat * Math.PI / 180));
@@ -60,8 +62,8 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
       .then(r => { if (!r.ok) throw new Error("OpenStreetMap service unavailable"); return r.json() as Promise<OSMResponse>; })
       .then(data => { if (!cancelled) { setElements(data.elements || []); setStatus(data.elements?.length ? "loaded" : "empty"); } })
       .catch(() => { if (!cancelled) setStatus("error"); });
-    return () => { cancelled = true; };
-  }, [enabled, elements.length, status]);
+    return () => { cancelled = true; requested.current = false; };
+  }, [enabled]);
   if (!enabled) return null;
   return <group>
     {elements.length > 0 && <OSMFeatures elements={elements} />}

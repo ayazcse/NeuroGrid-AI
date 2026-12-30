@@ -22,7 +22,8 @@ NeuroGrid AI is an interactive, data-driven smart-city digital twin prototype. I
 
 ### OpenStreetMap attribution
 Map geometry is queried from the OpenStreetMap Overpass API. © OpenStreetMap contributors, licensed under the Open Database License (ODbL). See https://www.openstreetmap.org/copyright and https://opendatacommons.org/licenses/odbl/.
-\n## Durable telemetry storage
+
+## Durable telemetry storage
 
 PostgreSQL persistence is optional and is enabled by setting `DATABASE_URL` on the API service. The backend normalizes Render PostgreSQL URL formats and applies an idempotent telemetry schema upgrade on first use. Endpoints:
 - `GET /api/storage/status` — reports whether PostgreSQL is configured and reachable.
@@ -43,7 +44,7 @@ Demo telemetry and stored customer telemetry remain separate. The current Render
 ## Architecture
 - `frontend/`: React + TypeScript + Vite + Three.js / React Three Fiber.
 - `backend/`: FastAPI, Pandas, NumPy, scikit-learn.
-- `data/`: documented sample data and generation scripts.
+- `docs/`: device integration and product readiness guides.
 
 ## Run locally
 

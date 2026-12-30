@@ -2,9 +2,9 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Html, Float, Stars, ContactShadows } from "@react-three/drei";
 import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import OSMContext from "./OSMContext";
+import OSMContext from "./OSMContext";\nimport { CITY_CENTER, GEO_SCALE } from "./geoConfig";
 
-const CENTER_LAT = 28.6139;\nconst CENTER_LON = 77.2090;\nconst GEO_SCALE = 0.018;\n\ntype District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
+type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 
 const roadMat = new THREE.MeshStandardMaterial({ color: "#172b38", roughness: 0.92 });
 
@@ -139,8 +139,8 @@ function Terrain() {
       for (let col = 0; col < size; col++) {
         const worldX = -24 + col / (size - 1) * 48;
         const worldZ = 24 - row / (size - 1) * 48;
-        lats.push((CENTER_LAT - worldZ / (110540 * GEO_SCALE)).toFixed(6));
-        lons.push((CENTER_LON + worldX / (111320 * Math.cos(CENTER_LAT * Math.PI / 180) * GEO_SCALE)).toFixed(6));
+        lats.push((CITY_CENTER.lat - worldZ / (110540 * GEO_SCALE)).toFixed(6));
+        lons.push((CITY_CENTER.lon + worldX / (111320 * Math.cos(CITY_CENTER.lat * Math.PI / 180) * GEO_SCALE)).toFixed(6));
       }
     }
     const url = `https://api.open-meteo.com/v1/elevation?latitude=${lats.join(",")}&longitude=${lons.join(",")}`;

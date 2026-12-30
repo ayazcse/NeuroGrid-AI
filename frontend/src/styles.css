@@ -316,3 +316,22 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   .asset-detail-metrics{gap:4px}
   .city-reset-view{top:50px}
 }
+
+/* Final viewport guardrails for compact devices and fullscreen fallback */
+.city-scene-shell.is-fullscreen:not(:fullscreen){position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:99999!important;border-radius:0!important}
+.city-stage .city-scene-shell{height:100%!important;min-height:0!important}
+@media(max-width:620px){
+  .city-stage>.stage-layers{top:103px;bottom:auto;right:8px;width:116px;max-height:94px;overflow:auto;padding:7px}
+  .city-stage>.stage-layers button{gap:6px;padding:4px 0;font-size:7px}
+  .city-stage>.stage-layers button i{width:12px;height:12px;line-height:10px}
+  .city-stage>.stage-layers>b{font-size:8px;margin-bottom:5px}
+  .city-stage .city-scene-shell{height:100%!important;min-height:0!important}
+  .city-stage .city-reset-view{display:none}
+  .city-stage .city-asset-details{bottom:8px;max-height:34%}
+  .city-stage .asset-detail-metrics span{font-size:7px}
+  .city-stage .asset-detail-metrics b{font-size:8px}
+}
+@media(max-width:380px){
+  .city-stage .city-scene-controls .twin-control{padding:5px 6px;font-size:7px}
+  .city-stage>.stage-layers{top:97px;max-height:86px}
+}

@@ -93,14 +93,17 @@ def test_telemetry_ingest_accepts_customer_site_id(monkeypatch):
     import app.main as main
     monkeypatch.setenv("TENANT_API_KEYS", '{"test-secret-012345678901234567890123456789":"acme"}')
     monkeypatch.setattr(main, "storage_enabled", lambda: True)
-    monkeypatch.setattr(main, "insert_telemetry", lambda **kwargs: 41)
+    captured = {}
+    monkeypatch.setattr(main, "insert_telemetry", lambda **kwargs: captured.update(kwargs) or 41)
     response = client.post("/api/telemetry/ingest", json={
         "district_id": "warehouse_7",
+        "event_id": "sensor-event-0001",
         "metric": "temperature",
         "value": 27.5
     }, headers={"X-API-Key": "test-secret-012345678901234567890123456789"})
     assert response.status_code == 201
     assert response.json()["tenant_id"] == "acme"
+    assert captured["event_id"] == "sensor-event-0001"
 
 
 def test_telemetry_ingest_rejects_invalid_metric(monkeypatch):
@@ -215,3 +218,16 @@ def test_history_rejects_naive_or_reversed_time_windows(monkeypatch):
     reversed_window = client.get("/api/telemetry/history?start_at=2026-12-31T00:00:00Z&end_at=2026-12-01T00:00:00Z", headers={"X-API-Key": key})
     assert naive.status_code == 422
     assert reversed_window.status_code == 422
+
+def test_batch_ingest_rejects_duplicate_event_ids(monkeypatch):
+    key = "test-secret-012345678901234567890123456789"
+    monkeypatch.setenv("TENANT_API_KEYS", __import__("json").dumps({key: "acme"}))
+    event = {
+        "district_id": "plant_a",
+        "event_id": "duplicate-event-01",
+        "metric": "temperature",
+        "value": 25.4,
+        "observed_at": "2026-12-30T10:00:00Z"
+    }
+    response = client.post("/api/telemetry/ingest/batch", json={"records": [event, event]}, headers={"X-API-Key": key})
+    assert response.status_code == 422

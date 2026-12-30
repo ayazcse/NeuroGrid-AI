@@ -87,3 +87,6 @@ MIT
 - `GET /api/analytics/insights` — descriptive statistics (mean, median, standard deviation, P95 and linear trend) for labelled synthetic demo telemetry.
 - `GET /api/analytics/export.csv` — downloads up to 168 demo telemetry samples as CSV; rows carry `data_mode=synthetic_demo`.
 - `POST /api/automation/evaluate` — evaluates up to 30 threshold rules against up to 250 timestamped observations and returns severity-ranked alerts. This endpoint is evaluation-only: no external notifications or equipment actions are sent, and rules are not persisted.
+
+
+The frontend includes a **Data Analytics** workspace with selected-district signal comparison and descriptive statistics (mean, median, standard deviation, P95 and trend). The workspace and CSV export explicitly label generated records as synthetic demo data.

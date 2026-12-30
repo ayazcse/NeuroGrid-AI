@@ -87,6 +87,97 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
 
+type GridPoint = [number, number];
+
+function findSafeRoute(mode: EmergencyMode): GridPoint[] {
+  const nodes = [-20, -10, 0, 10, 20];
+  const key = (p: GridPoint) => `${p[0]},${p[1]}`;
+  const start: GridPoint = [-20, 0];
+  const goal: GridPoint = [20, 10];
+  const blocked = new Set<string>();
+  if (mode === "fire") blocked.add("0,0");
+  if (mode === "crowd" || mode === "flood" || mode === "road") {
+    blocked.add("10,10");
+    if (mode === "crowd") {
+      blocked.add("10,0");
+      blocked.add("0,10");
+    }
+  }
+  const open: GridPoint[] = [start];
+  const cameFrom = new Map<string, string>();
+  const pointByKey = new Map<string, GridPoint>([[key(start), start]]);
+  const costs = new Map<string, number>([[key(start), 0]]);
+  const closed = new Set<string>();
+  while (open.length) {
+    open.sort((a,b) => (costs.get(key(a)) ?? Infinity) - (costs.get(key(b)) ?? Infinity));
+    const current = open.shift()!;
+    const currentKey = key(current);
+    if (currentKey === key(goal)) {
+      const result: GridPoint[] = [goal];
+      let cursor = currentKey;
+      while (cameFrom.has(cursor)) {
+        cursor = cameFrom.get(cursor)!;
+        result.unshift(pointByKey.get(cursor)!);
+      }
+      return result;
+    }
+    if (closed.has(currentKey)) continue;
+    closed.add(currentKey);
+    const neighbours: GridPoint[] = [
+      [current[0] + 10, current[1]], [current[0] - 10, current[1]],
+      [current[0], current[1] + 10], [current[0], current[1] - 10],
+    ].filter(([x,z]) => nodes.includes(x) && nodes.includes(z)) as GridPoint[];
+    for (const next of neighbours) {
+      const nextKey = key(next);
+      if (blocked.has(nextKey) || closed.has(nextKey)) continue;
+      // Synthetic congestion penalty: the route engine prefers less-loaded corridors.
+      const congestion = 1 + ((Math.abs(next[0] * 7 + next[1] * 11) % 17) / 22);
+      const candidate = (costs.get(currentKey) ?? Infinity) + 10 * congestion;
+      if (candidate < (costs.get(nextKey) ?? Infinity)) {
+        costs.set(nextKey, candidate);
+        cameFrom.set(nextKey, currentKey);
+        pointByKey.set(nextKey, next);
+        open.push(next);
+      }
+    }
+  }
+  return [start, goal];
+}
+
+function getDetourRoad(road: number, route: number, mode: EmergencyMode): number {
+  if (mode === "off" || mode === "evacuation") return road;
+  const vertical = route % 2 === 1;
+  const affectedAxis = mode === "fire" ? 0 : 10;
+  if (road !== affectedAxis) return road;
+  // Move vehicles to the next parallel corridor around the active incident.
+  return affectedAxis === 0 ? 10 : 0;
+}
+
+function EmergencyRouteLine({ path }: { path: GridPoint[] }) {
+  return <group>{path.slice(0,-1).map((p,i) => {
+    const q = path[i+1], dx=q[0]-p[0], dz=q[1]-p[1], length=Math.hypot(dx,dz);
+    return <mesh key={i} position={[(p[0]+q[0])/2,.29,(p[1]+q[1])/2]} rotation={[0,-Math.atan2(dz,dx),0]}>
+      <boxGeometry args={[length,.07,.2]}/>
+      <meshBasicMaterial color="#57e6b4" transparent opacity={.95}/>
+    </mesh>;
+  })}</group>;
+}
+
+function EmergencyPlannerPanel({ mode, path }: { mode: EmergencyMode; path: GridPoint[] }) {
+  if (mode === "off") return null;
+  const distance = path.slice(1).reduce((sum,p,i) => sum + Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
+  const eta = Math.max(1, Math.round(distance / 5.2));
+  return <div style={{position:"absolute",right:14,bottom:54,zIndex:5,width:260,background:"rgba(12,25,34,.94)",border:"1px solid rgba(87,230,180,.55)",borderRadius:10,padding:"12px 14px",color:"#eaf7f7",boxShadow:"0 8px 28px #0005",fontFamily:"Arial,sans-serif"}}>
+    <div style={{fontSize:10,letterSpacing:1.1,color:"#72dfba",fontWeight:800}}>NEUROGRID · ROUTE ENGINE</div>
+    <div style={{fontSize:14,fontWeight:800,marginTop:6}}>Safest ambulance corridor</div>
+    <div style={{fontSize:11,color:"#b5c8ce",marginTop:5}}>Dijkstra routing · congestion-weighted demo graph</div>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:12,fontSize:11}}><span>Route length</span><b>{distance.toFixed(0)} city units</b></div>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Estimated travel</span><b>{eta} sec · simulated</b></div>
+    <div style={{marginTop:9,fontSize:10,color:"#70ddb7"}}>Avoiding active {mode.toUpperCase()} zone · {path.length-1} road segments</div>
+  </div>;
+}
+
+
 function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
   const pulse = useRef<THREE.Mesh>(null);
   useFrame(state => {
@@ -132,12 +223,13 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
 
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
-function Vehicle({ route, offset, speed, color, mode, density, emergencyStop }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; emergencyStop: boolean }) {
+function Vehicle({ route, offset, speed, color, mode, density, emergencyStop, incidentMode }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; emergencyStop: boolean; incidentMode: EmergencyMode }) {
   const ref = useRef<THREE.Group>(null);
   useFrame((state) => {
     if (!ref.current) return;
     const vertical = route % 2 === 1;
-    const road = [-20, -10, 0, 10, 20][Math.floor(route / 2) % 5];
+    const baseRoad = [-20, -10, 0, 10, 20][Math.floor(route / 2) % 5];
+    const road = getDetourRoad(baseRoad, route, incidentMode);
     const raw = (state.clock.elapsedTime * speed * (1.45 - density * 0.55) + offset) % 44 - 22;
     const junction = Math.round(raw / 10) * 10;
     const nearJunction = Math.abs(raw - junction) < 1.65 && Math.abs(junction) <= 20;
@@ -191,16 +283,19 @@ function TrafficSignals({ mode, emergencyPriority }: { mode: TrafficMode; emerge
   }))}</group>;
 }
 
-function EmergencyAmbulance({ active }: { active: boolean }) {
+function EmergencyAmbulance({ active, path }: { active: boolean; path: GridPoint[] }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(state => {
-    if (!ref.current || !active) return;
-    // Complete a visible loop from the west edge to the hospital approach.
-    const distance = (state.clock.elapsedTime * 5.2) % 52;
-    const x = distance <= 40 ? -20 + distance : 20;
-    const z = distance <= 40 ? 0 : distance - 40;
+    if (!ref.current || !active || path.length < 2) return;
+    const lengths = path.slice(1).map((p,i) => Math.hypot(p[0]-path[i][0],p[1]-path[i][1]));
+    const total = lengths.reduce((a,b)=>a+b,0);
+    let distance = (state.clock.elapsedTime * 7.5) % total;
+    let segment = 0;
+    while (segment < lengths.length - 1 && distance > lengths[segment]) { distance -= lengths[segment]; segment++; }
+    const a = path[segment], b = path[segment+1], ratio = distance / lengths[segment];
+    const x = a[0] + (b[0]-a[0])*ratio, z = a[1] + (b[1]-a[1])*ratio;
     ref.current.position.set(x, .22, z);
-    ref.current.rotation.y = x < 20 ? 0 : Math.PI / 2;
+    ref.current.rotation.y = -Math.atan2(b[1]-a[1],b[0]-a[0]);
   });
   return <group ref={ref} position={[-21,.22,0]}>
     <mesh castShadow><boxGeometry args={[1.18,.42,.56]}/><meshStandardMaterial color="#f0f2ef" roughness={.38}/></mesh>
@@ -211,9 +306,9 @@ function EmergencyAmbulance({ active }: { active: boolean }) {
   </group>;
 }
 
-function TrafficFleet({ mode, density, emergencyStop }: { mode: TrafficMode; density: number; emergencyStop: boolean }) {
+function TrafficFleet({ mode, density, emergencyStop, incidentMode }: { mode: TrafficMode; density: number; emergencyStop: boolean; incidentMode: EmergencyMode }) {
   const fleet = useMemo(() => Array.from({ length: 40 }, (_, i) => ({ route: i % 10, offset: i * 2.2, speed: 0.28 + (i % 5) * 0.055, color: ["#25bdd4", "#e3ad5d", "#d9e1e4", "#d65f58", "#668db4"][i % 5] })), []);
-  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} emergencyStop={emergencyStop} />)}</>;
+  return <>{fleet.slice(0, Math.round(18 + density * 22)).map((car, i) => <Vehicle key={i} {...car} mode={mode} density={density} emergencyStop={emergencyStop} incidentMode={incidentMode} />)}</>;
 }
 
 
@@ -569,6 +664,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
   const emergencyPriority = emergencyMode === "evacuation" || emergencyMode === "fire" || emergencyMode === "flood";
+  const emergencyRoute = useMemo(() => findSafeRoute(emergencyMode), [emergencyMode]);
   const [osmVisible, setOsmVisible] = useState(false);
   const [asset, setAsset] = useState<CityAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
@@ -602,14 +698,16 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity} emergencyStop={emergencyPriority} /><EmergencyAmbulance active={emergencyPriority} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity} emergencyStop={emergencyPriority} incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
+      {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
+    <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} />
     {asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
     <div className="scene-legend"><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
   </div>;

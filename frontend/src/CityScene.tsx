@@ -235,12 +235,12 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
       <span className="twin-quality">3D URBAN MODEL · 144 BUILDINGS · 28 VEHICLES · GIS OVERLAY</span>
     </div>
-    <Canvas camera={{ position: [25, 27, 28], fov: 38 }} shadows dpr={[1, 1.6]} gl={{ antialias: true, powerPreference: "high-performance" }}>
+    <Canvas camera={{ position: [25, 27, 28], fov: 38 }} shadows dpr={[1, 1.35]} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <color attach="background" args={["#101a22"]} />
       <fog attach="fog" args={["#101a22", 48, 88]} />
       <ambientLight intensity={0.85} />
       <hemisphereLight args={["#d5e7ed", "#24352f", 1.1]} />
-      <directionalLight position={[18, 28, 12]} intensity={2.4} castShadow shadow-mapSize={[2048, 2048]} />
+      <directionalLight position={[18, 28, 12]} intensity={2.4} castShadow shadow-mapSize={[1024, 1024]} />
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
       <Stars radius={100} depth={45} count={500} factor={2.5} saturation={0.1} fade speed={0.12} />
       <Terrain />

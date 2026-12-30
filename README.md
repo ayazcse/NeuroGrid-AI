@@ -108,3 +108,7 @@ The frontend includes a **Data Analytics** workspace with selected-district sign
 
 ## Data Analyst portfolio case study
 See [docs/DATA_ANALYST_CASE_STUDY.md](docs/DATA_ANALYST_CASE_STUDY.md) for the analyst workflow, SQL evidence, recruiter walkthrough, truthful resume bullets and limitations. PostgreSQL query examples are in [backend/sql/analytics_examples.sql](backend/sql/analytics_examples.sql).
+
+
+### Ready-to-upload sample
+The live frontend serves [sample-urban-telemetry.csv](https://neurogrid-ai.onrender.com/sample-urban-telemetry.csv). It is explicitly synthetic and includes a missing value, a duplicate row and an illustrative outlier for demonstrating the CSV analyzer.

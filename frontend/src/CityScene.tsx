@@ -149,6 +149,11 @@ function findSafeRoute(mode: EmergencyMode, predictedTraffic: number): GridPoint
 function getDetourRoad(road: number, route: number, mode: EmergencyMode): number {
   if (mode === "off" || mode === "evacuation") return road;
   const vertical = route % 2 === 1;
+  if (mode === "crowd") {
+    // Keep vehicles away from the crowd's 10,10 block using separate parallel corridors.
+    if (road !== 10) return road;
+    return vertical ? 0 : 20;
+  }
   const affectedAxis = mode === "fire" ? 0 : 10;
   if (road !== affectedAxis) return road;
   // Move vehicles to the next parallel corridor around the active incident.
@@ -171,11 +176,13 @@ function EmergencyPlannerPanel({ mode, path, predictedTraffic, forecastStatus }:
   const eta = Math.max(1, Math.round(distance / 5.2));
   return <div style={{position:"absolute",right:14,bottom:54,zIndex:5,width:260,background:"rgba(12,25,34,.94)",border:"1px solid rgba(87,230,180,.55)",borderRadius:10,padding:"12px 14px",color:"#eaf7f7",boxShadow:"0 8px 28px #0005",fontFamily:"Arial,sans-serif"}}>
     <div style={{fontSize:10,letterSpacing:1.1,color:"#72dfba",fontWeight:800}}>NEUROGRID · ROUTE ENGINE</div>
-    <div style={{fontSize:14,fontWeight:800,marginTop:6}}>Safest ambulance corridor</div>
-    <div style={{fontSize:11,color:"#b5c8ce",marginTop:5}}>Dijkstra routing · ML forecast-weighted road costs</div>
+    <div style={{fontSize:14,fontWeight:800,marginTop:6}}>{mode === "crowd" ? "Crowd-safe vehicle diversion" : mode === "evacuation" ? "Emergency evacuation corridor" : "Safest ambulance corridor"}</div>
+    <div style={{fontSize:11,color:"#b5c8ce",marginTop:5}}>Weighted Dijkstra routing · forecast-aware corridor costs</div>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:9,fontSize:11}}><span>Predicted traffic</span><b>{forecastStatus === "ready" ? `${predictedTraffic?.toFixed(1)} / 100` : forecastStatus === "loading" ? "Loading model…" : "Forecast unavailable"}</b></div>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:12,fontSize:11}}><span>Route length</span><b>{distance.toFixed(0)} city units</b></div>
     <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Estimated travel</span><b>{eta} sec · simulated</b></div>
+    {mode === "crowd" && <div style={{display:"flex",justifyContent:"space-between",marginTop:8,fontSize:11}}><span>Simulated crowd</span><b>22 people · high-density zone</b></div>}
+    {mode === "crowd" && <div style={{display:"flex",justifyContent:"space-between",marginTop:5,fontSize:11}}><span>Vehicle diversion</span><b>2 corridors rerouted</b></div>}
     <div style={{marginTop:9,fontSize:10,color:"#70ddb7"}}>Avoiding active {mode.toUpperCase()} zone · {path.length-1} road segments</div>
   </div>;
 }
@@ -382,17 +389,29 @@ function HospitalNode() {
 }
 function CrowdIncident({ active }: { active: boolean }) {
   const people = useRef<(THREE.Group|null)[]>([]);
-  useFrame(state => people.current.forEach((g,i) => {
-    if (!g) return;
-    const a = i * 2.399 + state.clock.elapsedTime * .12;
-    const r = 1.1 + (i % 5) * .23;
-    g.position.set(10 + Math.cos(a)*r,.12,10 + Math.sin(a)*r);
-  }));
+  const boundary = useRef<THREE.Mesh>(null);
+  useFrame(state => {
+    people.current.forEach((g,i) => {
+      if (!g) return;
+      const a = i * 2.399 + state.clock.elapsedTime * .12;
+      const r = 1.1 + (i % 5) * .23;
+      g.position.set(10 + Math.cos(a)*r,.12,10 + Math.sin(a)*r);
+    });
+    if (boundary.current) boundary.current.scale.setScalar(1 + Math.sin(state.clock.elapsedTime * 2.4) * .035);
+  });
   if (!active) return null;
-  return <group>{Array.from({length:22},(_,i)=><group key={i} ref={el=>{people.current[i]=el;}}>
-    <mesh position={[0,.35,0]}><capsuleGeometry args={[.11,.32,4,8]}/><meshStandardMaterial color={["#d7a16d","#4e8394","#c7c9c2","#a85c4e"][i%4]}/></mesh>
-    <mesh position={[0,.69,0]}><sphereGeometry args={[.105,10,8]}/><meshStandardMaterial color="#bd896a"/></mesh>
-  </group>)}</group>;
+  return <group>
+    <mesh ref={boundary} position={[10,.095,10]} rotation={[-Math.PI/2,0,0]}>
+      <ringGeometry args={[2.15,2.32,56]}/><meshBasicMaterial color="#ff9b55" transparent opacity={.92}/>
+    </mesh>
+    <Html position={[10,1.75,10]} center distanceFactor={15}>
+      <div style={{background:"#39251b",border:"1px solid #ffad6e",borderRadius:6,padding:"5px 8px",color:"#fff0e4",font:"700 10px Arial",whiteSpace:"nowrap"}}>CROWD HOTSPOT · 22 SIMULATED</div>
+    </Html>
+    {Array.from({length:22},(_,i)=><group key={i} ref={el=>{people.current[i]=el;}}>
+      <mesh position={[0,.35,0]}><capsuleGeometry args={[.11,.32,4,8]}/><meshStandardMaterial color={["#d7a16d","#4e8394","#c7c9c2","#a85c4e"][i%4]}/></mesh>
+      <mesh position={[0,.69,0]}><sphereGeometry args={[.105,10,8]}/><meshStandardMaterial color="#bd896a"/></mesh>
+    </group>)}
+  </group>;
 }
 function WaterloggingOverlay({ active }: { active: boolean }) {
   const ripple = useRef<THREE.Mesh>(null);

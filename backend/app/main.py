@@ -117,3 +117,74 @@ def forecast(metric: Literal["traffic", "energy", "pollution"], horizon: int = 2
         "predictions": values,
         "note": "Illustrative baseline forecast, not a model trained on verified municipal observations.",
     }
+
+@app.get("/api/anomalies")
+def anomalies(points: int = 48, threshold: float = 2.8):
+    """Explainable robust outlier detection over the generated demo telemetry."""
+    points = max(12, min(points, 168))
+    threshold = max(1.5, min(threshold, 6.0))
+    series = telemetry(points=points)["data"]
+    metrics = {
+        "traffic_index": [row["traffic_index"] for row in series],
+        "energy_index": [row["energy_index"] for row in series],
+        "pollution_index": [row["pollution_index"] for row in series],
+    }
+    findings = []
+    for metric, values in metrics.items():
+        center = float(np.median(values))
+        deviations = [abs(value - center) for value in values]
+        mad = float(np.median(deviations))
+        scale = max(1.0, 1.4826 * mad)
+        for row, value in zip(series, values):
+            robust_z = (value - center) / scale
+            if abs(robust_z) >= threshold:
+                findings.append({
+                    "timestamp": row["timestamp"],
+                    "metric": metric,
+                    "observed": round(value, 2),
+                    "baseline_median": round(center, 2),
+                    "robust_z_score": round(robust_z, 2),
+                    "severity": "high" if abs(robust_z) >= threshold * 1.5 else "medium",
+                    "method": "median_absolute_deviation",
+                })
+    findings.sort(key=lambda item: abs(item["robust_z_score"]), reverse=True)
+    return {
+        "count": len(findings),
+        "threshold": threshold,
+        "method": "robust_mad",
+        "findings": findings[:30],
+        "data_mode": "synthetic_demo",
+        "note": "Anomaly scores are computed from illustrative generated telemetry, not verified city sensor feeds.",
+    }
+
+
+@app.get("/api/risk-score/{district_id}")
+def district_risk_score(district_id: str):
+    """Transparent weighted risk index with component-level contributions."""
+    district = next((item for item in DISTRICTS if item["id"] == district_id), None)
+    if district is None:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=404, detail="Unknown district")
+    components = {
+        "mobility": {"value": district["traffic"], "weight": 0.35},
+        "air_quality": {"value": district["aqi"], "weight": 0.30},
+        "energy": {"value": round(district["energy_mw"] / 3.5 * 100, 2), "weight": 0.20},
+        "water_stress": {"value": 100 - district["water_capacity"], "weight": 0.15},
+    }
+    score = round(sum(part["value"] * part["weight"] for part in components.values()), 2)
+    band = "critical" if score >= 75 else "high" if score >= 60 else "moderate" if score >= 40 else "low"
+    ranked = sorted(
+        ({"component": key, "weighted_contribution": round(value["value"] * value["weight"], 2)}
+         for key, value in components.items()),
+        key=lambda item: item["weighted_contribution"],
+        reverse=True,
+    )
+    return {
+        "district_id": district_id,
+        "risk_score": score,
+        "risk_band": band,
+        "components": components,
+        "top_pressure_drivers": ranked,
+        "method": "explainable_weighted_index_v1",
+        "data_mode": "synthetic_demo",
+    }

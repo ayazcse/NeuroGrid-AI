@@ -23,6 +23,9 @@ const glassMat = new THREE.MeshStandardMaterial({ color: "#9ac8d6", emissive: "#
 const trunkMat = new THREE.MeshStandardMaterial({ color: "#76513a", roughness: 1 });
 const leafMat = new THREE.MeshStandardMaterial({ color: "#347b5a", roughness: 1 });
 const pathMat = new THREE.MeshStandardMaterial({ color: "#c3c2aa", roughness: 1 });
+const grassMat = new THREE.MeshStandardMaterial({ color: "#315f4c", roughness: 1 });
+const pondMat = new THREE.MeshStandardMaterial({ color: "#337b91", roughness: 0.2, metalness: 0.16 });
+const pondEdgeMat = new THREE.MeshStandardMaterial({ color: "#b2b39a", roughness: 0.92 });
 
 function RoadNetwork() {
   const roads = [-18, -6, 6, 18];
@@ -59,7 +62,7 @@ function Building({ x, z, w, d, h, name, district, category, selected, onInspect
   const detail: AssetDetail = {
     id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, category, district, status: "Normal demo state",
     description: category + " asset in the planned city model. Selectable for a contextual demo dashboard.",
-    metrics: [["Floors", String(Math.max(1, Math.round(h / 0.72)))], ["Footprint", Math.round(w * d) + " m²"], ["Condition", "Good"]]
+    metrics: [["Floors", String(Math.max(1, Math.round(h / 0.72)))], ["Footprint", Math.round(w * d) + " model units²"], ["Condition", "Good"]]
   };
   const floors = Math.max(2, Math.floor(h / 0.72));
   return <group position={[x, 0.09, z]} onClick={(e) => { e.stopPropagation(); onInspect(detail); }}>
@@ -97,7 +100,7 @@ function House({ x, z, name, district, onInspect }: { x: number; z: number; name
 function Park({ x, z, name, district, onInspect, playground = false }: { x: number; z: number; name: string; district: string; onInspect: (detail: AssetDetail) => void; playground?: boolean }) {
   const detail: AssetDetail = { id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name, category: "Public park", district, status: "Open · illustrative", description: "Landscaped public green space with walking paths, shade trees and recreation facilities.", metrics: [["Green cover", "78%"], ["Trees", "12"], ["Activity", playground ? "Family zone" : "Walking trails"]] };
   return <group position={[x, 0.085, z]} onClick={(e) => { e.stopPropagation(); onInspect(detail); }}>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#315f4c", roughness: 1 })}><planeGeometry args={[8.7, 8.4]} /></mesh>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} material={grassMat}><planeGeometry args={[8.7, 8.4]} /></mesh>
     <mesh position={[0, 0.014, 0]} rotation={[-Math.PI / 2, 0, 0]} material={pathMat}><ringGeometry args={[2.25, 2.42, 40]} /></mesh>
     <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]} material={pathMat}><planeGeometry args={[0.34, 7.6]} /></mesh>
     {[-3.1, 3.1].map((a, i) => <Tree key={i} x={a} z={i ? 2.7 : -2.7} size={0.78} />)}
@@ -116,8 +119,8 @@ function Pond({ x, z, onInspect }: { x: number; z: number; onInspect: (detail: A
   const detail: AssetDetail = { id: "central-pond", name: "Willow Pond", category: "Urban water body", district: "West Residential", status: "Water level · demo", description: "Small landscaped pond with a planted edge, walking path and seating.", metrics: [["Water area", "410 m²"], ["Water level", "72%"], ["Edge quality", "Good"]] };
   return <group position={[x, 0.08, z]} onClick={(e) => { e.stopPropagation(); onInspect(detail); }}>
     <mesh rotation={[-Math.PI / 2, 0, 0]} material={new THREE.MeshStandardMaterial({ color: "#315f4c", roughness: 1 })}><planeGeometry args={[8.7, 8.4]} /></mesh>
-    <mesh position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[2.65, 48]} /><meshStandardMaterial color="#337b91" roughness={0.2} metalness={0.16} /></mesh>
-    <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[2.68, 2.88, 48]} /><meshStandardMaterial color="#b2b39a" roughness={0.92} /></mesh>
+    <mesh position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]} material={pondMat}><circleGeometry args={[2.65, 48]} /></mesh>
+    <mesh position={[0, 0.062, 0]} rotation={[-Math.PI / 2, 0, 0]} material={pondEdgeMat}><ringGeometry args={[2.68, 2.88, 48]} /></mesh>
     {[-3.3, 3.25].map((a, i) => <Tree key={i} x={a} z={i ? 2.3 : -2.1} size={0.72} />)}
     <mesh position={[0, 0.12, -3.35]}><boxGeometry args={[1.1, 0.13, 0.24]} /><meshStandardMaterial color="#9b7955" /></mesh>
   </group>;
@@ -235,13 +238,10 @@ function CityAssets({ districts, selectedId, onSelect, onInspect, showBuildings,
     {showBuildings && <>
       <School x={-12} z={-12} onInspect={onInspect} />
       <Building x={0} z={-12} w={3.6} d={3.5} h={5.4} name="North Quarter Apartments" category="Residential apartment" district="North Quarter" selected={selectedId === "north"} onInspect={(v) => { onInspect(v); onSelect("north"); }} />
-      <Building x={-2.5} z={-12.5} w={1.8} d={2.3} h={2.3} name="Community Library" category="Community facility" district="North Quarter" selected={false} onInspect={onInspect} body="#6b7b7a" />
+      <Building x={-3.5} z={-12.4} w={1.8} d={2.3} h={2.3} name="Community Library" category="Community facility" district="North Quarter" selected={false} onInspect={onInspect} body="#6b7b7a" />
       <Building x={0} z={0} w={4.4} d={4.2} h={8.8} name="Central Commerce Tower" category="Commercial building" district="Central District" selected={selectedId === "central"} onInspect={(v) => { onInspect(v); onSelect("central"); }} body="#3d6175" />
-      <Building x={3.1} z={1.5} w={1.9} d={2.5} h={4.2} name="Innovation Office" category="Office building" district="Central District" selected={false} onInspect={onInspect} body="#617985" />
+      <Building x={3.7} z={1.5} w={1.9} d={2.5} h={4.2} name="Innovation Office" category="Office building" district="Central District" selected={false} onInspect={onInspect} body="#617985" />
       <Building x={12} z={0} w={3.7} d={3.4} h={4.3} name="East Market Hall" category="Retail building" district="East Innovation" selected={selectedId === "east"} onInspect={(v) => { onInspect(v); onSelect("east"); }} body="#7b7669" />
-      <Building x={-12} z={-0.5} w={3.2} d={2.8} h={3.6} name="West Community Centre" category="Community facility" district="West Residential" selected={selectedId === "west"} onInspect={(v) => { onInspect(v); onSelect("west"); }} body="#62736e" />
-      <Building x={-12} z={-0.5} w={0.01} d={0.01} h={0.01} name=" " category=" " district=" " selected={false} onInspect={() => undefined} />
-      <Building x={-12} z={18.2} w={3.6} d={2.7} h={4.7} name="Civic Services Building" category="Public facility" district="West Residential" selected={false} onInspect={onInspect} body="#647d7b" />
       <Building x={0} z={12} w={3.5} d={3.2} h={3.8} name="South Residential Block" category="Residential apartment" district="West Residential" selected={false} onInspect={onInspect} body="#647b82" />
       <Building x={12} z={12} w={2.8} d={2.8} h={3.2} name="East Residential Block" category="Residential apartment" district="East Innovation" selected={false} onInspect={onInspect} body="#687b7b" />
       <House x={9.8} z={14.4} name="Willow Lane Home 01" district="East Innovation" onInspect={onInspect} />
@@ -301,7 +301,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ GIS on" : "⌖ GIS context"}</button>
       <button className="twin-control fullscreen-toggle" onClick={toggleFullscreen} aria-label={isFullscreen ? "Exit full screen" : "View city full screen"} title={isFullscreen ? "Exit full screen" : "View city full screen"}>{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}<span>{isFullscreen ? "Exit" : "Full screen"}</span></button>
     </div>
-    <div className="city-scene-summary"><b>NEUROGRID CITY</b><span>15+ buildings</span><span>2 parks</span><span>1 pond</span><span>1 school</span></div>
+    <div className="city-scene-summary"><b>NEUROGRID CITY</b><span>13 buildings</span><span>2 parks</span><span>1 pond</span><span>1 school</span></div>
     <Canvas camera={{ position: [28, 28, 31], fov: 40 }} dpr={[0.75, 1.2]} gl={{ antialias: false, powerPreference: "high-performance", alpha: false }} performance={{ min: 0.55 }}>
       <color attach="background" args={["#172a32"]} />
       <fog attach="fog" args={["#172a32", 46, 82]} />

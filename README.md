@@ -22,7 +22,16 @@ NeuroGrid AI is an interactive, data-driven smart-city digital twin prototype. I
 
 ### Geospatial data attribution\n- Building footprints and road geometry: © OpenStreetMap contributors, Open Database License (ODbL). https://www.openstreetmap.org/copyright\n- Terrain elevation: Copernicus DEM 2021 GLO-90, delivered through Open-Meteo Elevation API. Attribute Open-Meteo and the Copernicus programme. https://open-meteo.com/en/docs/elevation-api · https://doi.org/10.5270/ESA-c5d3d65. The free API tier is for non-commercial use; obtain the appropriate commercial access or use a separately licensed DEM source before selling/operating this as a commercial service.\n\n### OpenStreetMap attribution
 Map geometry is queried from the OpenStreetMap Overpass API. © OpenStreetMap contributors, licensed under the Open Database License (ODbL). See https://www.openstreetmap.org/copyright and https://opendatacommons.org/licenses/odbl/.
-\n## Architecture
+\n## Durable telemetry storage
+
+PostgreSQL persistence is optional and is enabled by setting `DATABASE_URL` on the API service. The backend normalizes Render's `postgres://` URL format, creates the telemetry table and index on first use, and exposes:
+- `GET /api/storage/status` — reports whether PostgreSQL is configured and reachable.
+- `POST /api/telemetry/ingest` — validates and stores a district measurement.
+- `GET /api/telemetry/history` — queries persisted records by district and metric.
+
+Supported metrics include traffic, energy, pollution, temperature, humidity, water pressure, and vibration. Requests are bounded and district IDs are validated. The synthetic demo endpoints remain separate from persisted history; the platform never silently mixes generated data with customer records. Configure a managed PostgreSQL instance and attach its private connection string as `DATABASE_URL` before enabling durable storage. Add authentication, tenant isolation, rate limiting, retention policies, and customer-specific authorization before accepting untrusted public ingestion traffic.
+
+## Architecture
 - `frontend/`: React + TypeScript + Vite + Three.js / React Three Fiber.
 - `backend/`: FastAPI, Pandas, NumPy, scikit-learn.
 - `data/`: documented sample data and generation scripts.

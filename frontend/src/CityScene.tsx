@@ -1,6 +1,6 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Html, Float, Stars, ContactShadows } from "@react-three/drei";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import OSMContext from "./OSMContext";
 import { CITY_CENTER, GEO_SCALE } from "./geoConfig";

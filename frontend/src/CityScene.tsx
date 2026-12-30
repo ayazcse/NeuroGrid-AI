@@ -239,6 +239,7 @@ const vehicleProgress = new Map<number, Map<number, number>>();
 function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incidentMode }: { vehicleId: number; route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; incidentMode: EmergencyMode }) {
   const ref = useRef<THREE.Group>(null);
   const progress = useRef((((offset % 44) + 44) % 44) - 22);
+  useEffect(() => () => { vehicleProgress.get(route)?.delete(vehicleId); }, [route, vehicleId]);
   useFrame((state, delta) => {
     if (!ref.current) return;
     const vertical = route % 2 === 1;

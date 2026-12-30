@@ -411,3 +411,82 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .correlation-table th,.correlation-table td{padding:7px 9px;border-bottom:1px solid #1a3445;text-align:right;white-space:nowrap}
 .correlation-table th:first-child,.correlation-table tbody th{text-align:left;color:#a8c0ce;font-weight:600}
 .correlation-table td{color:#d2e5ec;font-variant-numeric:tabular-nums}
+
+
+
+/* NeuroGrid AI — command-centre visual refinement */
+.command-shell{background:#061321;color:#eaf5fb}
+.command-shell .sidebar{background:linear-gradient(180deg,#071b2e 0%,#061526 100%);border-right:1px solid #12364c}
+.command-shell .brand{padding:22px 18px 20px;border-bottom:1px solid #123247}
+.command-shell .brand-mark{background:linear-gradient(145deg,#063c59,#087c9b);border:1px solid #1a9ec1;box-shadow:0 0 22px #00b9e522}
+.command-shell .nav-caption{color:#5e8298;letter-spacing:1.4px;font-size:9px}
+.command-shell .nav-item{margin:3px 10px;width:calc(100% - 20px);border:1px solid transparent;border-radius:9px;color:#a9c0d0}
+.command-shell .nav-item:hover{background:#0c2b40;border-color:#17445d;color:#effaff}
+.command-shell .nav-item.active{background:linear-gradient(100deg,#0b3b55,#0a2940);border-color:#087f9c;color:#f1fbff;box-shadow:inset 3px 0 #19c8e5,0 5px 18px #00101d66}
+.command-shell .command-topbar{min-height:72px;padding:10px 22px;background:#071a2b;border-bottom:1px solid #153d55;gap:18px}
+.command-brand-mini{min-width:210px;height:42px;padding:0 13px;border:1px solid #1b5571;border-radius:10px;background:#091f33;color:#dff7ff;gap:9px}
+.command-brand-mini svg{color:#22c5ec}
+.command-brand-mini b{font-size:12px;font-weight:650;letter-spacing:.1px}
+.command-top-metrics{flex:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.top-metric{height:46px;padding:6px 9px;border:0;border-left:1px solid #1b4054;border-radius:0;background:transparent}
+.top-metric-icon{width:29px;height:29px;background:#0b3348;color:#21c4e7}
+.top-metric b{font-size:15px;color:#f1f8fc}
+.top-metric small{font-size:8px;color:#83a5b8}
+.top-metric small em{color:#35d4a6}
+.weather-pill{min-width:145px;border:1px solid #174a5d;background:#092638;border-radius:9px;color:#3ddbb0}
+.weather-pill small{color:#85a7b7}
+.admin-pill{border:1px solid #1b4c65;border-radius:10px;background:#0a2235}
+.command-content{padding:13px 16px 22px;max-width:none}
+.command-view-tabs{display:flex;align-items:center;gap:3px;width:max-content;max-width:100%;padding:4px;margin:0 0 12px;border:1px solid #17445e;border-radius:11px;background:#071b2d;overflow-x:auto;scrollbar-width:none}
+.command-view-tabs::-webkit-scrollbar{display:none}
+.command-view-tabs button{padding:10px 17px;border:1px solid transparent;border-radius:8px;background:transparent;color:#a9c3d1;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer;transition:.2s}
+.command-view-tabs button:hover{background:#0b2d43;color:#eafaff}
+.command-view-tabs button.selected{border-color:#0b9cbd;background:linear-gradient(135deg,#08749a,#07516f);color:#fff;box-shadow:0 0 18px #00bce52a}
+.command-heading{margin:0 0 10px;align-items:center}
+.command-heading .eyebrow{color:#40cde2}
+.command-heading h1{font-size:clamp(22px,2vw,29px);letter-spacing:-.8px;color:#f2f9fc}
+.command-heading p{font-size:11px;color:#88a8b9}
+.period-switch{border:1px solid #1a455e;border-radius:9px;background:#071b2d;padding:3px}
+.period-switch button{color:#91adbd}
+.period-switch button.selected{background:#0a6a88;color:white}
+.city-stage{height:clamp(460px,58vh,650px);border:1px solid #1b4b64;border-radius:12px;background:#071725;box-shadow:0 12px 34px #0004}
+.city-stage:after{border-radius:12px}
+.city-stage .twin-controls{top:12px;left:12px;right:12px;gap:7px;z-index:9}
+.city-stage .twin-control{min-height:34px;padding:8px 11px;border:1px solid #22536a;border-radius:7px;background:#071d30eF;color:#bcd6e2;font-size:9px;font-weight:600;backdrop-filter:blur(10px)}
+.city-stage .twin-control.active{border-color:#0796b5;background:#07516a;color:#eaffff;box-shadow:0 0 14px #00b9d51f}
+.city-stage .twin-quality{margin-left:auto;color:#7fa5b7;font-size:8px;letter-spacing:1px}
+.zone-filter{top:62px;left:13px;padding:7px 9px;border:1px solid #1b4d66;border-radius:9px;background:#061b2deF;backdrop-filter:blur(12px)}
+.zone-filter span{color:#a8c1cf}
+.zone-filter button{border:1px solid #1c455c;border-radius:7px;background:#0a263a;color:#a8c1cf}
+.zone-filter button.selected{background:#087b99;border-color:#17b9d5;color:#fff}
+.stage-layers{right:13px;top:auto;bottom:14px;width:174px;padding:13px;border:1px solid #1b5670;border-radius:10px;background:#061b2def;box-shadow:0 8px 28px #0005;backdrop-filter:blur(12px)}
+.stage-layers>b{font-size:11px;color:#f0f8fc;margin-bottom:8px}
+.stage-layers button{padding:7px 0;color:#b8ccd7;font-size:10px}
+.stage-layers button i{border-color:#376477}
+.stage-layers button i.checked{background:#08bad0;border-color:#08bad0;color:#041724}
+.stage-traffic-card,.stage-district-tag,.stage-heatmap{border:1px solid #1a5069;border-radius:9px;background:#061b2deF;box-shadow:0 8px 25px #0004;backdrop-filter:blur(12px)}
+.stage-traffic-card{top:62px;right:13px;left:auto;width:174px}
+.stage-traffic-card b{color:#d9edf5}
+.stage-district-tag{top:48%;border-color:#2b6172}
+.command-bottom-grid{grid-template-columns:1.08fr 1fr 1.08fr .88fr;gap:11px;margin-top:12px}
+.command-card{min-width:0;padding:14px;border:1px solid #17445b;border-radius:11px;background:linear-gradient(155deg,#0a2032,#071827);box-shadow:0 8px 24px #0002}
+.command-card-title,.command-card-head b{font-size:12px;color:#edf7fb}
+.command-card-head button{color:#28c9e5}
+.gauge-ring{width:62px;height:62px}
+.gauge-item small{font-size:9px;color:#91aebd}
+.forecast-line{font-size:9px}
+.alert-line{grid-template-columns:8px 34px minmax(0,1fr);font-size:9px}
+.alert-line span{line-height:1.35}
+.quick-action-list{display:grid;gap:7px;margin-top:12px}
+.quick-action-list button{display:grid;grid-template-columns:17px minmax(0,1fr) 14px;align-items:center;gap:8px;width:100%;padding:9px 10px;border:1px solid #1a526c;border-radius:8px;background:#09263a;color:#cce1eb;text-align:left;font-size:10px;cursor:pointer;transition:.2s}
+.quick-action-list button:hover{background:#0b3a52;border-color:#1aa9c7;color:#fff;transform:translateY(-1px)}
+.quick-action-list button svg{width:15px;height:15px;color:#28c9e5}
+.quick-action-list button span{color:#3bd2e9}
+.quick-action-note{margin:10px 0 0;color:#7595a7;font-size:8px;line-height:1.5}
+.live-indicator{display:inline-flex;align-items:center;gap:5px;color:#45d9ad;font-size:8px;letter-spacing:.6px}
+.live-indicator i{width:6px;height:6px;border-radius:50%;background:#38d7a6;box-shadow:0 0 8px #38d7a6}
+.command-footer{border-top:1px solid #12364a;margin-top:12px;padding-top:12px}
+.command-shell .panel{border-color:#1b455a;background:#091e2d}
+@media(max-width:1250px){.command-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-topbar{flex-wrap:wrap}.command-top-metrics{min-width:420px}}
+@media(max-width:850px){.command-content{padding:10px}.command-topbar{padding:9px 12px}.command-brand-mini{min-width:0}.command-view-tabs{width:100%}.command-view-tabs button{padding:9px 12px}.city-stage{height:510px}.stage-traffic-card{top:104px}.stage-layers{bottom:10px}}
+@media(max-width:600px){.command-top-metrics{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}.command-brand-mini{height:36px}.weather-pill{display:none}.command-view-tabs{gap:2px}.command-view-tabs button{padding:8px 10px;font-size:9px}.command-heading{gap:8px}.city-stage{height:480px}.stage-traffic-card{display:none}.stage-layers{width:132px;max-height:175px;overflow:auto}.command-bottom-grid{grid-template-columns:1fr}.command-card{padding:12px}}

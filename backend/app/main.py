@@ -10,6 +10,8 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 from functools import lru_cache
 import os
+import hmac
+from fastapi import Header
 from app.storage import storage_enabled, initialize_storage, insert_telemetry, read_telemetry
 
 app = FastAPI(
@@ -40,6 +42,16 @@ class TelemetryIngestRequest(BaseModel):
     unit: str = Field(default="index", min_length=1, max_length=24)
     observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     source: str = Field(default="customer_api", min_length=1, max_length=120)
+
+
+def require_ingest_key(x_api_key: str | None = Header(default=None, alias="X-API-Key")):
+    """Protect customer-data endpoints; no configured key means writes stay disabled."""
+    expected = os.getenv("API_INGEST_KEY", "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Secure telemetry ingestion is not configured")
+    if not x_api_key or not hmac.compare_digest(x_api_key, expected):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    return True
 
 
 class ScenarioRequest(BaseModel):
@@ -242,8 +254,8 @@ def district_risk_score(district_id: str):
 
 
 @app.post("/api/telemetry/ingest", status_code=201)
-def ingest_telemetry(request: TelemetryIngestRequest):
-    """Persist a customer or simulator measurement in PostgreSQL."""
+def ingest_telemetry(request: TelemetryIngestRequest, _authorized: bool = __import__("fastapi").Depends(require_ingest_key)):
+    """Persist a customer or simulator measurement in PostgreSQL; requires X-API-Key."""
     if request.district_id not in {district["id"] for district in DISTRICTS}:
         raise HTTPException(status_code=404, detail="Unknown district")
     if not storage_enabled():
@@ -267,8 +279,9 @@ def telemetry_history(
     district_id: str | None = None,
     metric: Literal["traffic_index", "energy_index", "pollution_index", "temperature", "humidity", "water_pressure", "vibration"] | None = None,
     limit: int = 100,
+    _authorized: bool = __import__("fastapi").Depends(require_ingest_key),
 ):
-    """Read persisted measurements; synthetic demo series are not mixed in."""
+    """Read persisted measurements; requires X-API-Key and never mixes synthetic demo series."""
     if district_id and district_id not in {district["id"] for district in DISTRICTS}:
         raise HTTPException(status_code=404, detail="Unknown district")
     if not storage_enabled():

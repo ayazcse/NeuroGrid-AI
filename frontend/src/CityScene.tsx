@@ -72,7 +72,7 @@ function CityBuildings({ districts, selectedId, onSelect }: { districts: Distric
         // Keep four corner plots clear for visible civic landmarks.
         if (Math.abs(x)>15.7 && Math.abs(z)>15.7) continue;
         // Reserve three small civic plots for the community worship landmarks.
-        if ([[0,16],[0,-16],[16,0]].some(([px,pz])=>Math.hypot(x-px,z-pz)<3.25)) continue;
+        if ([[0,16],[0,-16],[16,0]].some(([px,pz])=>Math.hypot(x-px,z-pz)<4.15)) continue;
         const district = districts.reduce((best,d)=>Math.hypot(d.x-x,d.z-z)<Math.hypot(best.x-x,best.z-z)?d:best,districts[0]);
         const centrality=Math.max(0,1-Math.hypot(x,z)/30);
         const style=Math.abs(seed)%6;
@@ -228,23 +228,38 @@ type TrafficMode = "adaptive" | "east-west" | "north-south";
 
 function Vehicle({ route, offset, speed, color, mode, density, emergencyStop, incidentMode }: { route: number; offset: number; speed: number; color: string; mode: TrafficMode; density: number; emergencyStop: boolean; incidentMode: EmergencyMode }) {
   const ref = useRef<THREE.Group>(null);
-  useFrame((state) => {
+  const progress = useRef((((offset % 44) + 44) % 44) - 22);
+  useFrame((state, delta) => {
     if (!ref.current) return;
     const vertical = route % 2 === 1;
     const baseRoad = [-20, -10, 0, 10, 20][Math.floor(route / 2) % 5];
     const road = getDetourRoad(baseRoad, route, incidentMode);
-    const raw = (state.clock.elapsedTime * speed * (1.45 - density * 0.55) + offset) % 44 - 22;
-    const junction = Math.round(raw / 10) * 10;
-    const nearJunction = Math.abs(raw - junction) < 1.65 && Math.abs(junction) <= 20;
-    const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(junction) * 0.11) % 14;
-    const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
-    const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
-    const green = vertical ? northSouthGreen : eastWestGreen;
-    // During an active emergency, normal vehicles stop at the next junction
-    // while the dedicated ambulance remains free to move.
-    const t = nearJunction && (!green || emergencyStop) ? junction - 1.7 : raw;
+    const velocity = speed * (1.45 - density * 0.55) * 5.2;
+    const current = progress.current;
+    const nextJunction = Math.ceil((current + 0.0001) / 10) * 10;
+    const hasJunctionAhead = nextJunction > -20 && nextJunction <= 20;
+    const stopLine = nextJunction - 1.75;
+    const proposed = current + velocity * Math.min(delta, 0.05);
+    let next = proposed;
+    if (hasJunctionAhead && current <= stopLine && proposed >= stopLine) {
+      // Use the exact same phase calculation as the rendered signal head.
+      const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11) % 14;
+      const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
+      const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
+      const green = vertical ? northSouthGreen : eastWestGreen;
+      if (!green || emergencyStop) next = stopLine;
+    } else if (hasJunctionAhead && current >= stopLine - 0.02 && current <= stopLine + 0.02) {
+      const phase = (state.clock.elapsedTime + Math.abs(road) * 0.19 + Math.abs(nextJunction) * 0.11) % 14;
+      const eastWestGreen = mode === "east-west" || (mode === "adaptive" && phase < 7);
+      const northSouthGreen = mode === "north-south" || (mode === "adaptive" && phase >= 7);
+      const green = vertical ? northSouthGreen : eastWestGreen;
+      if (!green || emergencyStop) next = stopLine;
+    }
+    progress.current = next > 22 ? -22 + (next - 22) : next;
+    const t = progress.current;
     ref.current.position.set(vertical ? road + (route % 4 === 1 ? 0.35 : -0.35) : t, 0.2, vertical ? t : road + (route % 4 === 1 ? -0.35 : 0.35));
-    ref.current.rotation.y = vertical ? Math.PI / 2 : 0;
+    // Local vehicle nose points along +X; rotate toward +Z on northbound lanes.
+    ref.current.rotation.y = vertical ? -Math.PI / 2 : 0;
   });
   return <group ref={ref}>
     <mesh castShadow><boxGeometry args={[0.78, 0.25, 0.38]} /><meshStandardMaterial color={color} metalness={0.36} roughness={0.3} /></mesh>

@@ -10,7 +10,7 @@ const RADIUS = 850;
 function project(lat: number, lon: number): [number, number] {
   const x = (lon - CENTER.lon) * 111320 * Math.cos(CENTER.lat * Math.PI / 180);
   const z = -(lat - CENTER.lat) * 110540;
-  return [x, z];
+  return [x * 0.018, z * 0.018];
 }
 
 function OSMFeatures({ elements }: { elements: OSMElement[] }) {
@@ -65,7 +65,7 @@ export default function OSMContext({ enabled }: { enabled: boolean }) {
   return <group>
     {elements.length > 0 && <OSMFeatures elements={elements} />}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-      <ringGeometry args={[RADIUS / 25, RADIUS / 25 + 0.035, 96]} />
+      <ringGeometry args={[RADIUS * 0.018, RADIUS * 0.018 + 0.035, 96]} />
       <meshBasicMaterial color="#52d8e9" transparent opacity={0.6} />
     </mesh>
   </group>;

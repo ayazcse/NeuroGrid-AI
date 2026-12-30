@@ -174,9 +174,18 @@ function TrafficSignal({ x, z, mode }: { x: number; z: number; mode: TrafficMode
   </group>;
 }
 
-function TrafficSignals({ mode }: { mode: TrafficMode }) {
+function TrafficSignals({ mode, emergencyPriority }: { mode: TrafficMode; emergencyPriority: boolean }) {
   const signals = [-20, -10, 0, 10, 20];
-  return <group>{signals.flatMap(x => signals.map(z => <TrafficSignal key={x + ":" + z} x={x} z={z} mode={mode} />))}</group>;
+  return <group>{signals.flatMap(x => signals.map(z => {
+    // Priority is limited to junctions along the ambulance's illustrated route:
+    // westbound along z=0, then northbound near x=0.
+    const onWestboundLeg = z === 0 && x <= 0 && x >= -20;
+    const onNorthboundLeg = x === 0 && z >= 0 && z <= 20;
+    const priorityMode: TrafficMode | null = emergencyPriority
+      ? onWestboundLeg ? "east-west" : onNorthboundLeg ? "north-south" : null
+      : null;
+    return <TrafficSignal key={x + ":" + z} x={x} z={z} mode={priorityMode ?? mode} />;
+  }))}</group>;
 }
 
 function EmergencyAmbulance({ active }: { active: boolean }) {
@@ -540,7 +549,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <CityBuildings districts={districts} selectedId={selectedId} onSelect={onSelect} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={emergencyPriority ? "east-west" : trafficMode} /><TrafficFleet mode={trafficMode} density={trafficDensity} /><EmergencyAmbulance active={emergencyPriority} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} /><TrafficFleet mode={trafficMode} density={trafficDensity} /><EmergencyAmbulance active={emergencyPriority} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}

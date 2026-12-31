@@ -593,3 +593,64 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  .city-experience-panel>.city-scene-shell{border-radius:0;border-left:0;border-right:0}
  .command-shell .command-topbar{min-height:52px}
 }
+/* Premium NEUROGRID 3D city controls */
+.city-scene-shell{height:100%;min-height:0;background:#081722;border-color:#1b3948;border-radius:9px}
+.city-scene-shell>canvas{position:absolute;inset:0}
+.city-primary-toolbar{position:absolute;z-index:15;top:10px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
+.city-mode-tabs,.city-toolbar-actions{display:flex;align-items:center;gap:4px;min-width:0;padding:5px;border:1px solid #294655;border-radius:8px;background:#071925eF;backdrop-filter:blur(14px);box-shadow:0 8px 22px #0003;pointer-events:auto}
+.city-mode-tabs{flex:1;overflow-x:auto;scrollbar-width:none}
+.city-mode-tabs::-webkit-scrollbar{display:none}
+.city-mode-tabs button,.city-toolbar-actions button{flex:none;border:1px solid transparent;background:transparent;color:#9bb2bd;border-radius:5px;padding:8px 10px;font-size:10px;font-weight:550;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.city-mode-tabs button:hover,.city-toolbar-actions button:hover{background:#132f3d;color:#e7f6f8}
+.city-mode-tabs button.active,.city-toolbar-actions button.active{background:#153847;border-color:#356879;color:#dff9fc}
+.city-toolbar-actions{flex:none}
+.city-flyout{position:absolute;z-index:18;top:62px;width:238px;padding:12px;border:1px solid #2b4d5d;border-radius:8px;background:#081b29f2;box-shadow:0 16px 40px #0008;backdrop-filter:blur(16px);color:#d7e8ee}
+.city-flyout header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:9px;border-bottom:1px solid #1e3d4c}
+.city-flyout header b{font-size:12px;font-weight:650}
+.city-flyout header button{width:25px;height:25px;border:1px solid #315261;border-radius:5px;background:#102b39;color:#b7d0d9}
+.city-gis-panel{left:10px}
+.city-tools-panel{right:10px;width:280px;max-height:min(72vh,620px);overflow:auto;scrollbar-width:thin;scrollbar-color:#315363 transparent}
+.city-gis-panel>label,.city-tool-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid #173443;color:#b4c8d1;font-size:11px}
+.city-flyout input[type=checkbox]{accent-color:#50bdc9;width:15px;height:15px}
+.city-gis-panel p{font-size:9px;line-height:1.5;color:#7896a4;margin:10px 0 0}
+.city-search-label,.city-select-label{display:grid;gap:6px;margin:9px 0;color:#9ab2be;font-size:10px}
+.city-search-label input,.city-select-label select{width:100%;min-width:0;border:1px solid #294957;border-radius:5px;background:#0c2635;color:#e2f1f5;padding:9px 10px;font:inherit}
+.city-search-results{display:grid;gap:3px;max-height:190px;overflow:auto;margin:4px 0 10px}
+.city-search-results button{display:grid;gap:3px;text-align:left;padding:8px;border:1px solid transparent;border-radius:5px;background:#0e2938;color:#d8eaf0;font-size:10px}
+.city-search-results button:hover{border-color:#356777;background:#123444}
+.city-search-results small,.city-search-results>small{font-size:8px;color:#81a0ad}
+.city-tool-toggle{display:flex;align-items:center;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #173443;color:#b4c8d1;font-size:10px}
+.city-ui-reveal{position:absolute;z-index:20;top:12px;left:12px;border:1px solid #376171;border-radius:6px;background:#081c2beF;color:#d5eef3;padding:9px 12px;font-size:10px;backdrop-filter:blur(12px)}
+.city-asset-details{left:auto;right:12px;top:76px;bottom:auto;width:min(310px,calc(100% - 24px));max-height:calc(100% - 150px);overflow:auto;background:#081c2bed;border-color:#31596a;box-shadow:0 14px 36px #0007}
+.city-reset-view{display:none}
+.city-scene-shell .scene-legend{left:12px;right:12px;bottom:10px;gap:12px;padding:6px 9px;border:1px solid #234454;border-radius:5px;background:#071925bb;backdrop-filter:blur(8px)}
+.city-scene-shell .scene-legend span{font-size:8px}
+.city-scene-shell .scene-switcher{display:none}
+.city-scene-shell .twin-controls:not(.scene-switcher){display:none}
+.city-scene-shell:fullscreen .city-primary-toolbar{top:14px;left:14px;right:14px}
+.city-scene-shell:fullscreen .city-flyout{top:68px}
+.city-scene-shell:fullscreen .city-asset-details{top:78px;right:14px}
+.city-scene-shell.controls-hidden .scene-legend{display:none}
+@media(max-width:1100px){
+ .city-primary-toolbar{align-items:flex-start;flex-direction:column}
+ .city-mode-tabs{width:100%;flex:none}
+ .city-toolbar-actions{max-width:100%;overflow-x:auto}
+ .city-asset-details{top:118px}
+}
+@media(max-width:650px){
+ .city-primary-toolbar{top:6px;left:6px;right:6px;gap:5px}
+ .city-mode-tabs,.city-toolbar-actions{width:100%;padding:3px;gap:2px;border-radius:6px}
+ .city-mode-tabs button{padding:7px 8px;font-size:9px}
+ .city-toolbar-actions{overflow-x:auto}
+ .city-toolbar-actions button{padding:7px 8px;font-size:9px}
+ .city-flyout{top:100px;left:6px;right:6px;width:auto;max-height:55vh}
+ .city-tools-panel{top:100px}
+ .city-asset-details{left:6px;right:6px;top:auto;bottom:8px;width:auto;max-height:31%;padding:8px 9px}
+ .city-asset-details .asset-detail-metrics{gap:4px}
+ .city-asset-details .asset-detail-metrics>div{padding:5px}
+ .city-scene-shell .scene-legend{display:none}
+}
+@media(max-width:390px){
+ .city-mode-tabs button{padding:6px 7px;font-size:8px}
+ .city-toolbar-actions button{padding:6px 7px;font-size:8px}
+}

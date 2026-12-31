@@ -287,7 +287,7 @@ function EmergencyPlannerPanel({ mode, path, predictedTraffic, forecastStatus }:
   if (mode === "off") return null;
   const distance = path.slice(1).reduce((sum,p,i) => sum + Math.hypot(p[0]-path[i][0],p[1]-path[i][1]),0);
   const eta = Math.max(1, Math.round(distance / 5.2));
-  return <div style={{position:"absolute",right:14,bottom:54,zIndex:5,width:260,background:"rgba(12,25,34,.94)",border:"1px solid rgba(87,230,180,.55)",borderRadius:10,padding:"12px 14px",color:"#eaf7f7",boxShadow:"0 8px 28px #0005",fontFamily:"Arial,sans-serif"}}>
+  return <div className="city-emergency-planner" style={{position:"absolute",right:14,bottom:54,zIndex:5,width:260,background:"rgba(12,25,34,.94)",border:"1px solid rgba(87,230,180,.55)",borderRadius:10,padding:"12px 14px",color:"#eaf7f7",boxShadow:"0 8px 28px #0005",fontFamily:"Arial,sans-serif"}}>
     <div style={{fontSize:10,letterSpacing:1.1,color:"#72dfba",fontWeight:800}}>NEUROGRID · ROUTE ENGINE</div>
     <div style={{fontSize:14,fontWeight:800,marginTop:6}}>{mode === "crowd" ? "Crowd-safe vehicle diversion" : mode === "evacuation" ? "Emergency evacuation corridor" : "Safest ambulance corridor"}</div>
     <div style={{fontSize:11,color:"#b5c8ce",marginTop:5}}>Weighted Dijkstra routing · forecast-aware corridor costs</div>

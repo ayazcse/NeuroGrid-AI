@@ -91,13 +91,13 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>))}
   </group>;
 }
-function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
+function MetropolitanDistrictNetwork({districts,showRoads,showGreen}:{districts:District[];showRoads:boolean;showGreen:boolean}) {
   const radius=100, ringNodes=32;
   const roadMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#263640",roughness:.94}),[]);
   const shoulderMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#71858a",roughness:.9}),[]);
   const roadSegment=(a:[number,number],b:[number,number],width:number,key:string,color?:string)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
-    if(length<.1)return null;
+    if(!showRoads||length<.1)return null;
     return <group key={key} position={[(a[0]+b[0])/2,.035,(a[1]+b[1])/2]} rotation={[0,-Math.atan2(dz,dx),0]}>
       <mesh material={roadMat} receiveShadow><boxGeometry args={[length,.11,width]}/></mesh>
       <mesh position={[0,.061,0]}><boxGeometry args={[length,.014,.055]}/><meshBasicMaterial color={color||"#d9c99b"}/></mesh>
@@ -112,6 +112,7 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
     {Array.from({length:ringNodes},(_,i)=>roadSegment(ringPoint(i),ringPoint((i+1)%ringNodes),7.2,"ring-"+i,"#f0d18b"))}
     {/* Four external highway approaches and exits, physically meeting the ring. */}
     {gates.map((gate,i)=>{
+      if(!showRoads)return null;
       const inner=ringPoint(gate),outer:[number,number]=[inner[0]*1.42,inner[1]*1.42];
       return <group key={"highway-gate-"+i}>
         {roadSegment(inner,outer,10,"highway-"+i,"#f5d58d")}
@@ -119,7 +120,7 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
           <boxGeometry args={[7,.16,1.1]}/><meshStandardMaterial color="#263b45"/>
         </mesh>
         <Html position={[outer[0],3.1,outer[1]]} center distanceFactor={42}><div className="scene-label">CITY ENTRY / EXIT · {["EAST","SOUTH","WEST","NORTH"][i]} HIGHWAY {i+1}</div></Html>
-        <mesh position={[inner[0],.11,inner[1]]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[4.2,4.45,32]}/><meshBasicMaterial color="#e4b65e"/></mesh>
+        {showRoads&&<mesh position={[inner[0],.11,inner[1]]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[4.2,4.45,32]}/><meshBasicMaterial color="#e4b65e"/></mesh>}
       </group>;
     })}
     {/* Primary radial arterials tie the existing central street grid into the ring. */}
@@ -141,8 +142,8 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
         {roadSegment([d.x-14,d.z-22],[d.x-14,d.z+22],2.8,d.id+"-local-grid-w")}
         {roadSegment([d.x+14,d.z-22],[d.x+14,d.z+22],2.8,d.id+"-local-grid-e")}
         {d.id==="health"&&roadSegment([d.x+8,d.z+14],[d.x+8,d.z+10],2.6,"health-hospital-access")}
-        <mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
-        {d.id==="green"&&<group position={[d.x+8,.12,d.z+8]}>
+        {showRoads&&<mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
+        {showGreen&&d.id==="green"&&<group position={[d.x+8,.12,d.z+8]}>
           <mesh position={[0,.02,0]}><boxGeometry args={[11,.16,11]}/><meshStandardMaterial color="#397956" roughness={1}/></mesh>
           <mesh position={[0,.12,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[3.7,3.9,48]}/><meshStandardMaterial color="#c9b88f"/></mesh>
           {Array.from({length:8},(_,i)=><group key={i} position={[Math.cos(i*Math.PI/4)*4.3,0,Math.sin(i*Math.PI/4)*4.3]}>
@@ -1305,7 +1306,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       <directionalLight position={[18, 28, 12]} intensity={nightMode ? .42 : 2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
-      <MetropolitanDistrictNetwork districts={districts} />
+      <MetropolitanDistrictNetwork districts={districts} showRoads={showRoads} showGreen={showGreen} />
       {expansionLayers.length > 0 && <ExpansionInfrastructure layers={Array.from(new Set([...expansionLayers,...extraLayerState]))} brainState={brainState} />}
       {showRoads && <RoadNetwork onSelectRoad={road=>{setSelectedBimAsset(null);setAsset(null);setToolsOpen(false);setGisOpen(false);setSelectedRoad(road);}} />}\n      <HospitalNode />
       <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
@@ -1319,7 +1320,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
 
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><MetropolitanTraffic districts={districts} density={trafficDensity} /><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && showRoads && <><MetropolitanTraffic districts={districts} density={trafficDensity} /><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={value=>{setSelectedBimAsset(null);setSelectedRoad(null);setToolsOpen(false);setGisOpen(false);setAsset(value);}} selectedId={asset?.id ?? ""} />

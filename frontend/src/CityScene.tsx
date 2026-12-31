@@ -972,7 +972,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
   const emergencyPriority = emergencyMode !== "off";
-  const vehicleIncidentMode: EmergencyMode = emergencyMode === "off" && Number(brainState?.state?.vehicle_reroutes || 0) > 0 ? "road" : emergencyMode;
+  const vehicleIncidentMode: EmergencyMode = emergencyMode === "off" && Boolean(brainState?.state?.vehicle_reroutes_active) ? "road" : emergencyMode;
   const [predictedTraffic, setPredictedTraffic] = useState<number | null>(null);
   const [forecastStatus, setForecastStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   useEffect(() => {

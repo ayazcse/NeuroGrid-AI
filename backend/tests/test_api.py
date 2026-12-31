@@ -547,3 +547,14 @@ def test_city_brain_rejects_unknown_scenario():
         "request_id": "api-invalid-test-001"
     })
     assert response.status_code == 422
+
+
+def test_durable_city_brain_queue_is_explicitly_unavailable_without_database():
+    from app.storage import storage_enabled
+    if not storage_enabled():
+        response = client.post("/api/city-brain/jobs", json={
+            "command": "Optimise city traffic",
+            "request_id": "queue-no-db-test-001"
+        })
+        assert response.status_code == 503
+        assert "not configured" in response.json()["detail"].lower()

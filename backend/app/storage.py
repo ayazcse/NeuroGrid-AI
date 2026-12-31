@@ -5,6 +5,7 @@ fully usable and reports storage as disabled rather than pretending data
 has been persisted.
 """
 from functools import lru_cache
+import json
 import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
@@ -99,6 +100,13 @@ def initialize_storage() -> bool:
         conn.execute(text("""
             CREATE INDEX IF NOT EXISTS ix_automation_alerts_tenant_status_time
             ON automation_alerts (tenant_id, status, observed_at DESC)
+        """))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS city_brain_snapshots (
+                snapshot_id SMALLINT PRIMARY KEY CHECK (snapshot_id = 1),
+                snapshot_json TEXT NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
         """))
     return True
 
@@ -316,3 +324,32 @@ def acknowledge_automation_alert(*, tenant_id: str, alert_id: int) -> bool:
             WHERE tenant_id = :tenant_id AND id = :alert_id AND status = 'open'
         """), {"tenant_id": tenant_id, "alert_id": alert_id})
         return result.rowcount > 0
+
+
+def save_city_brain_snapshot(snapshot: dict) -> bool:
+    """Persist the latest shared City Brain snapshot when PostgreSQL is configured."""
+    if not initialize_storage():
+        return False
+    engine = _engine()
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO city_brain_snapshots (snapshot_id, snapshot_json, updated_at)
+            VALUES (1, :snapshot_json, NOW())
+            ON CONFLICT (snapshot_id) DO UPDATE SET
+                snapshot_json = EXCLUDED.snapshot_json,
+                updated_at = NOW()
+        """), {"snapshot_json": json.dumps(snapshot, separators=(",", ":"), default=str)})
+    return True
+
+
+def load_city_brain_snapshot() -> dict | None:
+    """Load the latest persisted City Brain state, if configured and present."""
+    if not initialize_storage():
+        return None
+    engine = _engine()
+    with engine.connect() as conn:
+        row = conn.execute(text("SELECT snapshot_json FROM city_brain_snapshots WHERE snapshot_id = 1")).first()
+    if not row:
+        return None
+    payload = json.loads(row[0])
+    return payload if isinstance(payload, dict) else None

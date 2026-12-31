@@ -30,7 +30,7 @@ function Metric({ icon: Icon, label, value, unit, change, positive }: any) {
 }
 
 
-function OperationalWorkspace({ section, districts, selected, onSelect, trafficBoost, energyBoost, setTrafficBoost, setEnergyBoost, apiStatus, storageStatus, liveFeedStatus }: any) {
+function OperationalWorkspace({ section, districts, selected, onSelect, heatmap, handleHeatmapChange, layers, setLayer, trafficBoost, energyBoost, setTrafficBoost, setEnergyBoost, apiStatus, storageStatus, liveFeedStatus }: any) {
   const [metric, setMetric] = useState("traffic");
   const [horizon, setHorizon] = useState(24);
   const [forecast, setForecast] = useState<any[]>([]);
@@ -263,7 +263,7 @@ export default function App() {
         <button className="admin-pill" aria-label="Open platform settings" onClick={() => setSection("Settings")}><span className="avatar">NG</span><span><b>Demo user</b><small>Preview workspace</small></span><ChevronDown size={14}/></button>
       </header>
       <div className="command-content">
-        {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} apiStatus={apiStatus} storageStatus={storageStatus} liveFeedStatus={liveFeedStatus}/></> :
+        {section !== "Overview" ? <><div className="breadcrumb command-breadcrumb">Workspace <span>/</span> <b>{section}</b></div><OperationalWorkspace section={section} districts={districts} selected={selected} onSelect={setSelected} trafficBoost={trafficBoost} energyBoost={energyBoost} setTrafficBoost={setTrafficBoost} setEnergyBoost={setEnergyBoost} apiStatus={apiStatus} storageStatus={storageStatus} liveFeedStatus={liveFeedStatus} heatmap={heatmap} handleHeatmapChange={handleHeatmapChange} layers={layers} setLayer={setLayer}/></> :
         <>
           <nav className="command-view-tabs" aria-label="Command views">
             {[["Overview","3D City View"],["Mobility","Traffic Control"],["Data Analytics","Analytics"],["Scenario Lab","Simulation"],["AI Forecasts","Reports"]].map(([target,label])=><button key={target} className={section===target?"selected":""} onClick={()=>setSection(target)}>{label}</button>)}

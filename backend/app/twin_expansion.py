@@ -35,6 +35,16 @@ SCENARIOS = {
     "evacuation": {"label":"District evacuation", "traffic":22, "rain":15, "failure":5, "population":-32},
     "utility_leak": {"label":"Underground water main leak", "traffic":4, "rain":0, "failure":22, "population":0},
     "future_2035": {"label":"2035 growth scenario", "traffic":18, "rain":5, "failure":0, "population":38},
+    "highway_closure": {"label":"Highway closure", "traffic":42, "rain":0, "failure":4, "population":-2},
+    "road_accident": {"label":"Major road accident", "traffic":32, "rain":0, "failure":12, "population":-3},
+    "industrial_fire": {"label":"Industrial fire response", "traffic":16, "rain":0, "failure":28, "population":-12},
+    "hospital_emergency": {"label":"Hospital emergency surge", "traffic":18, "rain":0, "failure":8, "population":-8},
+    "network_outage": {"label":"Communication network outage", "traffic":8, "rain":0, "failure":24, "population":-1},
+    "infrastructure_damage": {"label":"Critical infrastructure damage", "traffic":14, "rain":0, "failure":38, "population":-4},
+    "public_gathering": {"label":"Large public gathering", "traffic":24, "rain":0, "failure":0, "population":28},
+    "extreme_pollution": {"label":"Extreme pollution event", "traffic":10, "rain":0, "failure":6, "population":-5},
+    "water_shortage": {"label":"Water supply shortage", "traffic":2, "rain":0, "failure":18, "population":-2},
+    "city_optimisation": {"label":"Complete city optimisation", "traffic":-18, "rain":0, "failure":-12, "population":5},
 }
 
 def now() -> str:
@@ -89,13 +99,13 @@ class TwinExpansionEngine:
             before=copy.deepcopy(m)
             # Transparent deterministic response functions: scenario inputs -> measurable deltas.
             m["traffic_delay_min"]=clamp(m["traffic_delay_min"] + traffic*.22 + rain*.035 - (12 if scenario=="evacuation" else 0),0,180)
-            m["utility_reliability_pct"]=clamp(m["utility_reliability_pct"] - failure*.20 - rain*.025 + (2.5 if scenario=="baseline" else 0))
+            m["utility_reliability_pct"]=clamp(m["utility_reliability_pct"] - failure*.20 - rain*.025 + (2.5 if scenario=="baseline" else 0) + (4 if scenario=="city_optimisation" else 0))
             m["flood_exposure_pct"]=clamp(m["flood_exposure_pct"] + rain*.42 - (7 if scenario=="utility_leak" else 0))
             m["evacuation_time_min"]=clamp(m["evacuation_time_min"] + traffic*.12 + rain*.06 + failure*.08 - (8 if scenario=="evacuation" else 0),4,180)
             m["pedestrian_flow_per_min"]=clamp(m["pedestrian_flow_per_min"] + growth*4 - traffic*2,0,12000)
             m["renewable_share_pct"]=clamp(m["renewable_share_pct"] + (3 if scenario=="future_2035" else 0) - failure*.05)
-            m["asset_failure_risk_pct"]=clamp(m["asset_failure_risk_pct"] + failure*.34 + rain*.08 - (5 if scenario=="utility_leak" else 0))
-            m["accessibility_index"]=clamp(m["accessibility_index"] + (4 if scenario=="baseline" else -traffic*.04-rain*.03))
+            m["asset_failure_risk_pct"]=clamp(m["asset_failure_risk_pct"] + failure*.34 + rain*.08 - (5 if scenario=="utility_leak" else 0) - (4 if scenario=="city_optimisation" else 0))
+            m["accessibility_index"]=clamp(m["accessibility_index"] + (4 if scenario=="baseline" else -traffic*.04-rain*.03) + (6 if scenario=="city_optimisation" else 0))
             m["economic_productivity_index"]=clamp(m["economic_productivity_index"] + growth*.12 - traffic*.10 - failure*.08)
             m["carbon_intensity_kg_mwh"]=clamp(m["carbon_intensity_kg_mwh"] - (18 if scenario=="future_2035" else 0) + failure*.15,0,1200)
             energy=self.state["energy_model"]
@@ -112,6 +122,12 @@ class TwinExpansionEngine:
             if rain: affected += ["underground","weather","disaster"]
             if failure: affected += ["power","maintenance","bim"]
             if scenario=="future_2035": affected += ["development","economy"]
+            if scenario in ("industrial_fire","hospital_emergency"): affected += ["disaster","bim","mobility","population"]
+            if scenario=="network_outage": affected += ["coordination","power","bim"]
+            if scenario=="public_gathering": affected += ["population","mobility","disaster"]
+            if scenario=="extreme_pollution": affected += ["weather","population","economy"]
+            if scenario=="water_shortage": affected += ["underground","disaster","maintenance"]
+            if scenario=="city_optimisation": affected += list(SYSTEMS.keys())
             if scenario=="evacuation": affected += ["disaster","mobility","population"]
             affected=list(dict.fromkeys(affected))
             for key in affected:

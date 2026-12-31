@@ -526,35 +526,81 @@ def anomalies(points: int = 48, threshold: float = 2.8):
 
 @app.get("/api/analytics/insights")
 def analytics_insights(points: int = 48):
-    """Descriptive statistics over the clearly labelled synthetic demonstration series."""
+    """Explainable descriptive analytics over clearly labelled synthetic city telemetry."""
     points = max(1, min(points, 168))
     rows = telemetry(points=points)["data"]
-    metrics = {
+    metric_rows = {
         "traffic_index": [row["traffic_index"] for row in rows],
         "energy_index": [row["energy_index"] for row in rows],
         "pollution_index": [row["pollution_index"] for row in rows],
     }
-    insights = {}
-    for metric, raw_values in metrics.items():
+    profiles = {}
+    for name, raw_values in metric_rows.items():
         values = np.asarray(raw_values, dtype=float)
         slope = float(np.polyfit(np.arange(len(values)), values, 1)[0]) if len(values) > 1 else 0.0
-        insights[metric] = {
+        median = float(np.median(values))
+        mad = float(np.median(np.abs(values - median)))
+        robust_z = np.abs(0.6745 * (values - median) / mad) if mad > 1e-9 else np.zeros_like(values)
+        profiles[name] = {
             "count": int(values.size),
             "mean": round(float(np.mean(values)), 2),
-            "median": round(float(np.median(values)), 2),
+            "median": round(median, 2),
             "std_dev": round(float(np.std(values)), 2),
             "minimum": round(float(np.min(values)), 2),
+            "q1": round(float(np.percentile(values, 25)), 2),
+            "q3": round(float(np.percentile(values, 75)), 2),
             "p95": round(float(np.percentile(values, 95)), 2),
             "maximum": round(float(np.max(values)), 2),
+            "latest": round(float(values[-1]), 2),
+            "change": round(float(values[-1] - values[0]), 2),
             "trend_slope_per_sample": round(slope, 4),
             "trend": "rising" if slope > 0.05 else "falling" if slope < -0.05 else "stable",
+            "outlier_count_mad": int(np.sum(robust_z > 3.5)),
+            "high_load_samples": int(np.sum(values >= 75)),
         }
+    matrix = np.corrcoef(np.column_stack(list(metric_rows.values())), rowvar=False)
+    metric_names = list(metric_rows.keys())
+    correlations = {
+        name: {other: round(float(matrix[i, j]), 3) for j, other in enumerate(metric_names)}
+        for i, name in enumerate(metric_names)
+    }
+    peak_index = int(np.argmax(metric_rows["traffic_index"]))
+    peak_row = rows[peak_index]
+    anomaly_events = []
+    for name, raw_values in metric_rows.items():
+        values = np.asarray(raw_values, dtype=float)
+        median = float(np.median(values))
+        mad = float(np.median(np.abs(values - median)))
+        if mad <= 1e-9:
+            continue
+        for i, value in enumerate(values):
+            score = abs(0.6745 * (float(value) - median) / mad)
+            if score > 3.5:
+                anomaly_events.append({
+                    "metric": name, "timestamp": rows[i]["timestamp"],
+                    "observed": round(float(value), 2), "baseline_median": round(median, 2),
+                    "robust_z_score": round(score, 2),
+                    "severity": "high" if score >= 5 else "medium",
+                })
+    recommendations = []
+    if profiles["traffic_index"]["p95"] >= 75:
+        recommendations.append({"priority": "high", "area": "Mobility", "finding": "Traffic reaches a high-load tail at the 95th percentile.", "action": "Review arterial signal coordination and bus priority on the busiest corridors."})
+    if profiles["energy_index"]["trend"] == "rising":
+        recommendations.append({"priority": "medium", "area": "Energy", "finding": "Energy demand has a rising sample trend.", "action": "Shift flexible loads and inspect peak-hour demand before adding capacity."})
+    if profiles["pollution_index"]["mean"] >= 40:
+        recommendations.append({"priority": "medium", "area": "Environment", "finding": "Average pollution index is elevated in this demonstration series.", "action": "Compare traffic hotspots with air-quality monitoring coverage and investigate source attribution."})
+    if not recommendations:
+        recommendations.append({"priority": "low", "area": "Citywide", "finding": "No threshold-based issue was triggered in this sample window.", "action": "Continue monitoring; validate against authorised live sensors before operational decisions."})
     return {
         "sample_count": len(rows),
-        "metrics": insights,
-        "statistical_methods": ["mean", "median", "standard_deviation", "95th_percentile", "linear_trend"],
+        "metrics": profiles,
+        "correlation_matrix": correlations,
+        "peak_traffic_sample": {"timestamp": peak_row["timestamp"], "traffic_index": peak_row["traffic_index"]},
+        "anomaly_events": sorted(anomaly_events, key=lambda item: item["robust_z_score"], reverse=True)[:10],
+        "recommendations": recommendations,
+        "statistical_methods": ["mean", "median", "standard_deviation", "quartiles", "95th_percentile", "linear_trend", "MAD_outlier_detection", "Pearson_correlation"],
         "data_mode": "synthetic_demo",
-        "note": "Descriptive statistics are calculated from generated demonstration telemetry, not live customer measurements.",
+        "note": "All built-in values are generated demonstration telemetry. Insights are descriptive, not evidence of live city conditions or causal relationships.",
     }
 
 

@@ -215,13 +215,22 @@ class CityBrain:
             for key in agent_ids:
                 if key != "chief":
                     self._message(key, "chief", "agent_report", {"scenario": chosen, "command_id": command_id})
-                results.append(self._execute_agent(key, command_id, lowered))
-                if key != "chief":
-                    self._message("chief", key, "coordination_ack", {"command_id": command_id, "accepted": True})
+                try:
+                    results.append(self._execute_agent(key, command_id, lowered))
+                    if key != "chief":
+                        self._message("chief", key, "coordination_ack", {"command_id": command_id, "accepted": True})
+                except Exception as exc:
+                    agent = self._agents[key]
+                    agent["status"] = "error"
+                    agent["errors"] += 1
+                    agent["last_seen"] = _now()
+                    self._record(agent["name"], "Agent task failed", str(exc)[:240], "critical")
+                    results.append({"agent_id": key, "agent": agent["name"], "status": "failed", "actions": [], "detail": "Task failed safely; orchestration continued."})
+                    agent["status"] = "idle"
             self._state["revision"] += 1
             self._state["updated_at"] = _now()
             self._record("City Brain", "Orchestration completed", f"{len(results)} agents completed; shared state revision {self._state['revision']}.", "success")
             self._persist()
-            return {"command_id": command_id, "command": clean, "scenario": {"id": chosen, "label": SCENARIOS[chosen]["label"]}, "status": "completed", "data_mode": "synthetic_simulation", "agents_invoked": len(results), "results": results, "scene_effects": dict(self._state), "snapshot": self.snapshot()}
+            return {"command_id": command_id, "command": clean, "scenario": {"id": chosen, "label": SCENARIOS[chosen]["label"]}, "status": "completed" if all(item["status"] == "completed" for item in results) else "completed_with_errors", "data_mode": "synthetic_simulation", "agents_invoked": len(results), "results": results, "scene_effects": dict(self._state), "snapshot": self.snapshot()}
 
 brain = CityBrain()

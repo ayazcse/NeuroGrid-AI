@@ -561,3 +561,35 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .spin{animation:brain-spin 1s linear infinite}@keyframes brain-spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){.brain-agent-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.brain-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.city-brain-hero{align-items:flex-start;padding:16px}.brain-health{min-width:85px;padding-left:12px}.brain-health strong{font-size:30px}.city-brain-hero h2{font-size:19px}.brain-status-line{font-size:7px;flex-wrap:wrap}.brain-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.brain-agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.brain-bottom-grid{grid-template-columns:1fr}.brain-command-form{flex-wrap:wrap}.brain-command-form input{min-width:calc(100% - 35px)}.brain-command-form button{margin-left:auto}}
+
+/* NEUROGRID premium city-first information architecture */
+.command-shell .sidebar{width:226px;padding:20px 12px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#244657 transparent}
+.command-shell .brand{padding:0 9px 22px}
+.nav-groups{display:grid;gap:13px}
+.nav-group{display:grid;gap:2px}
+.command-shell .nav-caption{padding:8px 11px 5px;color:#678797;font-size:8px;letter-spacing:1.55px}
+.command-shell .nav-item{padding:9px 11px;margin:1px 0;min-height:38px;border-radius:6px;font-size:11px}
+.command-shell .nav-item svg{width:16px;height:16px;flex:none}
+.command-shell .nav-item.active{background:#102c3b;border-color:#244b5a;box-shadow:inset 2px 0 #55b9c6;color:#e7f6f8}
+.command-shell .sidebar-bottom{margin-top:auto;padding-top:13px}
+.command-status{padding:9px 10px;font-size:10px}
+.command-topbar{min-height:62px;padding:8px 18px;gap:12px}
+.command-shell:has(.city-experience-panel) .command-topbar{min-height:56px}
+.command-shell:has(.city-experience-panel) .command-content{padding:0;max-width:none}
+.command-shell:has(.city-experience-panel) .command-breadcrumb,
+.workspace-view:has(.city-experience-panel)>.workspace-intro{display:none}
+.workspace-view:has(.city-experience-panel){margin:0;gap:0}
+.city-experience-panel{height:calc(100vh - 56px);min-height:620px;padding:10px 12px 12px;display:flex;min-width:0}
+.city-experience-panel>.city-scene-shell{flex:1;min-height:0;height:100%;border:1px solid #1e3e4d;border-radius:9px}
+.city-experience-panel .city-scene-shell canvas{touch-action:pan-y}
+@media(max-width:850px){
+ .command-shell .sidebar{position:fixed;left:-270px;top:0;bottom:0;height:100dvh;width:min(258px,calc(100vw - 52px));z-index:60;transition:left .22s ease}
+ .command-shell .sidebar.open{left:0}
+ .city-experience-panel{height:calc(100dvh - 56px);min-height:0;padding:6px}
+ .command-shell:has(.city-experience-panel) .command-topbar{padding:7px 10px}
+}
+@media(max-width:600px){
+ .city-experience-panel{height:calc(100dvh - 52px);padding:0}
+ .city-experience-panel>.city-scene-shell{border-radius:0;border-left:0;border-right:0}
+ .command-shell .command-topbar{min-height:52px}
+}

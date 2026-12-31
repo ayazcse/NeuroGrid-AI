@@ -91,7 +91,7 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>))}
   </group>;
 }
-function SmartSceneLabel({position,children,forceVisible=false,maxDistance=38}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
+function SmartSceneLabel({position,children,forceVisible=false,maxDistance=24}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
   const ref=useRef<THREE.Group>(null);
   const {camera}=useThree();
   const world=useMemo(()=>new THREE.Vector3(),[]);
@@ -127,7 +127,7 @@ function Building({ x, z, h, w, d, seed, selected, label, showLabel, forceLabel,
     {style===3&&<mesh position={[0,h+.72,0]} castShadow><boxGeometry args={[w*.72,1.2,d*.72]}/><meshStandardMaterial color="#547b89" metalness={.28} roughness={.3}/></mesh>}
     {style===0&&<mesh position={[w*.2,h+.3,-d*.2]}><cylinderGeometry args={[.12,.14,.42,10]}/><meshStandardMaterial color="#d3d8d4"/></mesh>}
     {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
-    {showLabel&&<SmartSceneLabel position={[0,h+.85,0]} forceVisible={forceLabel} maxDistance={40}>{label.toUpperCase()}</SmartSceneLabel>}
+    {showLabel&&<SmartSceneLabel position={[0,h+.85,0]} forceVisible={forceLabel} maxDistance={24}>{label.toUpperCase()}</SmartSceneLabel>}
   </group>;
 }
 
@@ -1090,7 +1090,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
   const toggleFullScreen = async () => { try { if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.(); else await document.exitFullscreen?.(); } catch { setFullScreen(false); } };
   const chooseScene=(next:TwinScene)=>{setScene(next);if(next!=="bim")setSelectedBimAsset(null);if(next==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(next==="traffic")setTrafficVisible(true);};
   const availableBuildings=BIM_ASSETS.filter(item=>item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0,7);
-  const selectBuilding=(building:BIMAsset)=>{const nearest=districts.reduce((best,d)=>Math.hypot(d.x-building.x,d.z-building.z)<Math.hypot(best.x-building.x,best.z-building.z)?d:best,districts[0]);onSelect(nearest.id);setAsset(null);setSelectedRoad(null);setSelectedBimAsset(building);setScene("bim");setSearchQuery(building.name);};
+  const selectBuilding=(building:BIMAsset)=>{const nearest=districts.reduce((best,d)=>Math.hypot(d.x-building.x,d.z-building.z)<Math.hypot(best.x-building.x,best.z-building.z)?d:best,districts[0]);onSelect(nearest.id);setAsset(null);setSelectedRoad(null);setToolsOpen(false);setGisOpen(false);setSelectedBimAsset(building);setScene("bim");setSearchQuery(building.name);};
   const district=districts.find(item=>item.id===selectedId)||districts[0];
   const layerRows=[["buildings","Buildings"],["roads","Roads"],["green","Green spaces"],["flood","Water"],["underground","Underground"],["sensors","Sensors"],["power","Energy"],["traffic","Traffic"]];
   const layerEnabled=(key:string)=>key==="traffic"?trafficVisible:["buildings","roads","green","flood","air","sensors"].includes(key)?Boolean(activeLayers[key as keyof typeof activeLayers]):extraLayerState.includes(key);
@@ -1140,13 +1140,13 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
       {expansionLayers.length > 0 && <ExpansionInfrastructure layers={Array.from(new Set([...expansionLayers,...extraLayerState]))} brainState={brainState} />}
-      {showRoads && <RoadNetwork onSelectRoad={road=>{setSelectedBimAsset(null);setAsset(null);setSelectedRoad(road);}} />}\n      <HospitalNode />
+      {showRoads && <RoadNetwork onSelectRoad={road=>{setSelectedBimAsset(null);setAsset(null);setToolsOpen(false);setGisOpen(false);setSelectedRoad(road);}} />}\n      <HospitalNode />
       <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}\n      {/* Central park is rendered in the dedicated park parcel, not over the central road junction. */}\n      {showRoads && <MetroTransit />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
-      {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={value=>{setAsset(null);setSelectedRoad(null);setSelectedBimAsset(value);}} showAllLabels={showAllLabels} selectedAssetId={selectedBimAsset?.id||""} />}
+      {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={value=>{setAsset(null);setSelectedRoad(null);setToolsOpen(false);setGisOpen(false);setSelectedBimAsset(value);}} showAllLabels={showAllLabels} selectedAssetId={selectedBimAsset?.id||""} />}
       {scene === "bim" && selectedBimAsset && <BIMInterior asset={selectedBimAsset} />}
       {scene === "environment" && <group>{[-15,-5,5,15].map((x,i)=><mesh key={i} position={[x,4.5,8]}><sphereGeometry args={[1.2+i*.22,16,12]}/><meshBasicMaterial color={i%2?"#d6a75d":"#58a9bd"} transparent opacity={.12} depthWrite={false}/></mesh>)}<Html position={[0,8,8]} center distanceFactor={22}><div className="scene-label">AQI {brainState ? Math.round(brainState.state.aqi) : "--"} · FLOOD RISK {brainState ? Math.round(brainState.state.flood_risk) : "--"} · SIMULATED</div></Html></group>}
 
@@ -1155,14 +1155,14 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={vehicleIncidentMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
-      <SelectableCityAssets onInspect={value=>{setSelectedBimAsset(null);setSelectedRoad(null);setAsset(value);}} selectedId={asset?.id ?? ""} />
+      <SelectableCityAssets onInspect={value=>{setSelectedBimAsset(null);setSelectedRoad(null);setToolsOpen(false);setGisOpen(false);setAsset(value);}} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       {nightMode && <Stars radius={75} depth={35} count={900} factor={3} saturation={0} fade speed={.25} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={nightMode ? .2 : .32} scale={55} blur={2.5} far={15} />
       <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
-    {!controlsHidden && <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />}
+    {!controlsHidden && !toolsOpen && !gisOpen && <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />}
     {!controlsHidden && selectedRoad && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">ROAD NETWORK / {selectedRoad.direction.toUpperCase()}</span><h3>{selectedRoad.name}</h3><p>SPATIAL ASSET · SELECTED ROAD SEGMENT</p></div><button aria-label="Close road details" onClick={()=>setSelectedRoad(null)}>×</button></div><div className="asset-detail-status"><i /> TRAFFIC SIMULATION</div><p className="asset-detail-description">Traffic values are generated by the local digital-twin simulation and are not live vehicle telemetry.</p><div className="asset-detail-metrics"><div><span>Traffic load</span><b>{Math.round(trafficDensity*100)}%</b></div><div><span>Signal mode</span><b>{trafficMode.toUpperCase()}</b></div><div><span>Fleet</span><b>{Math.round(18+trafficDensity*22)} vehicles</b></div></div></div>}
     {!controlsHidden && selectedBimAsset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">IFC4 BIM · {selectedBimAsset.category.toUpperCase()}</span><h3>{selectedBimAsset.name}</h3><p>MODEL ELEMENT · {selectedBimAsset.id.toUpperCase()}</p></div><button aria-label="Close BIM details" onClick={() => setSelectedBimAsset(null)}>×</button></div><div className="asset-detail-status"><i /> BIM MASSING MODEL</div><div className="asset-detail-metrics"><div><span>Height</span><b>{selectedBimAsset.h.toFixed(1)} m</b></div><div><span>Footprint</span><b>{(selectedBimAsset.w*selectedBimAsset.d).toFixed(1)} m²</b></div><div><span>Floors (est.)</span><b>{Math.max(1,Math.round(selectedBimAsset.h/3.2))}</b></div></div></div>}{!controlsHidden && asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
     {!controlsHidden && <div className="scene-legend"><span><i className="dot cyan" /> {SCENE_PRESETS[scene].label}</span><span>{nightMode ? "Night lighting" : "Day lighting"}</span><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>}

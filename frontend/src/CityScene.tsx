@@ -272,17 +272,27 @@ function EmergencyOverlay({ mode }: { mode: EmergencyMode }) {
 type TrafficMode = "adaptive" | "east-west" | "north-south";
 
 function signalGreens(x: number, z: number, mode: TrafficMode, elapsed: number, density: number) {
-  // Synthetic directional demand varies by intersection and city-wide traffic load.
   const corridorBias = (((Math.abs(x * 3 + z * 7) % 9) - 4) * 0.035);
   const eastWestDemand = Math.max(0.2, Math.min(0.8, 0.5 + (density - 0.5) * 0.7 + corridorBias));
-  const eastWestGreenSeconds = 4.5 + eastWestDemand * 5;
-  const cycleSeconds = 14;
+  const eastWestGreenSeconds = 6 + eastWestDemand * 3;
+  const amberSeconds = 1.5;
+  const allRedSeconds = 1.2;
+  const cycleSeconds = 2 * (eastWestGreenSeconds + amberSeconds) + allRedSeconds;
   const phase = (elapsed + Math.abs(x) * 0.19 + Math.abs(z) * 0.11) % cycleSeconds;
+  const ewAmberStart = eastWestGreenSeconds;
+  const nsGreenStart = ewAmberStart + amberSeconds;
+  const nsAmberStart = nsGreenStart + eastWestGreenSeconds;
+  const allRedStart = nsAmberStart + amberSeconds;
+  const forcedEW = mode === "east-west";
+  const forcedNS = mode === "north-south";
   return {
-    eastWest: mode === "east-west" || (mode === "adaptive" && phase < eastWestGreenSeconds),
-    northSouth: mode === "north-south" || (mode === "adaptive" && phase >= eastWestGreenSeconds),
+    eastWest: forcedEW || (mode === "adaptive" && phase < ewAmberStart),
+    northSouth: forcedNS || (mode === "adaptive" && phase >= nsGreenStart && phase < nsAmberStart),
+    eastWestAmber: mode === "adaptive" && phase >= ewAmberStart && phase < nsGreenStart,
+    northSouthAmber: mode === "adaptive" && phase >= nsAmberStart && phase < allRedStart,
+    pedestrianWalk: mode === "adaptive" && phase >= allRedStart,
     eastWestGreenSeconds,
-    northSouthGreenSeconds: cycleSeconds - eastWestGreenSeconds,
+    northSouthGreenSeconds: eastWestGreenSeconds,
   };
 }
 
@@ -343,18 +353,23 @@ function Vehicle({ vehicleId, route, offset, speed, color, mode, density, incide
 }
 
 function TrafficSignal({ x, z, mode, density }: { x: number; z: number; mode: TrafficMode; density: number }) {
-  const ewLight = useRef<THREE.MeshBasicMaterial>(null);
-  const nsLight = useRef<THREE.MeshBasicMaterial>(null);
+  const ewRed = useRef<THREE.MeshBasicMaterial>(null), ewAmber = useRef<THREE.MeshBasicMaterial>(null), ewGreen = useRef<THREE.MeshBasicMaterial>(null);
+  const nsRed = useRef<THREE.MeshBasicMaterial>(null), nsAmber = useRef<THREE.MeshBasicMaterial>(null), nsGreen = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(state => {
-    const { eastWest, northSouth } = signalGreens(x, z, mode, state.clock.elapsedTime, density);
-    if (ewLight.current) ewLight.current.color.set(eastWest ? "#35d49b" : "#e65d62");
-    if (nsLight.current) nsLight.current.color.set(northSouth ? "#35d49b" : "#e65d62");
+    const phase = signalGreens(x, z, mode, state.clock.elapsedTime, density);
+    const set = (ref: React.RefObject<THREE.MeshBasicMaterial>, on: boolean, color: string) => { if (ref.current) { ref.current.color.set(on ? color : "#26323a"); ref.current.opacity = on ? 1 : .32; } };
+    set(ewRed, !phase.eastWest && !phase.eastWestAmber, "#f0444b"); set(ewAmber, phase.eastWestAmber, "#ffc34d"); set(ewGreen, phase.eastWest, "#35d49b");
+    set(nsRed, !phase.northSouth && !phase.northSouthAmber, "#f0444b"); set(nsAmber, phase.northSouthAmber, "#ffc34d"); set(nsGreen, phase.northSouth, "#35d49b");
   });
-  return <group position={[x + 1.75, .12, z + 1.75]}>
-    <mesh position={[0, .8, 0]}><cylinderGeometry args={[.045,.06,1.6,8]}/><meshStandardMaterial color="#526a75"/></mesh>
-    <mesh position={[0,1.65,0]}><boxGeometry args={[.22,.5,.16]}/><meshStandardMaterial color="#172630"/></mesh>
-    <mesh position={[0,1.78,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial ref={ewLight} color="#35d49b"/></mesh>
-    <mesh position={[0,1.53,.09]}><circleGeometry args={[.055,12]}/><meshBasicMaterial ref={nsLight} color="#e65d62"/></mesh>
+  const head = (rotation: number, refs: [React.RefObject<THREE.MeshBasicMaterial>,React.RefObject<THREE.MeshBasicMaterial>,React.RefObject<THREE.MeshBasicMaterial>], key: string) => <group key={key} rotation={[0,rotation,0]}>
+    <mesh position={[0,1.55,.12]}><boxGeometry args={[.27,.78,.2]}/><meshStandardMaterial color="#111b22" metalness={.25}/></mesh>
+    {[0,1,2].map((i)=><mesh key={i} position={[0,1.8-i*.25,.23]}><circleGeometry args={[.073,16]}/><meshBasicMaterial ref={refs[i]} color="#26323a"/></mesh>)}
+  </group>;
+  return <group>
+    {[[x+1.9,z+1.9,0],[x-1.9,z-1.9,Math.PI],[x+1.9,z-1.9,Math.PI/2],[x-1.9,z+1.9,-Math.PI/2]].map(([px,pz,rot],i)=><group key={i} position={[px,.12,pz]}>
+      <mesh position={[0,.78,0]}><cylinderGeometry args={[.055,.07,1.56,8]}/><meshStandardMaterial color="#71828a"/></mesh>
+      {head(rot as number,i<2?[ewRed,ewAmber,ewGreen]:[nsRed,nsAmber,nsGreen],"head")}
+    </group>)}
   </group>;
 }
 

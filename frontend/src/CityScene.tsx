@@ -944,6 +944,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
   const [trafficVisible, setTrafficVisible] = useState(true);
   const [brainState, setBrainState] = useState<any>(null);
+  const brainRevisionRef = useRef<number | null>(null);
   useEffect(() => {
     let mounted = true;
     const refreshBrain = async () => {
@@ -955,10 +956,13 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
         const state = payload?.state;
         if (!state) return;
         setBrainState(payload);
-        setTrafficDensity(Math.max(.2, Math.min(.95, Number(state.traffic_index || 50) / 100)));
-        setTrafficMode("adaptive");
-        setEmergencyMode(state.emergency_corridor ? "fire" : Number(state.flood_risk || 0) >= 30 ? "flood" : "off");
-        setNightMode(state.lighting_mode === "night_adaptive");
+        if (brainRevisionRef.current !== Number(payload.revision)) {
+          brainRevisionRef.current = Number(payload.revision);
+          setTrafficDensity(Math.max(.2, Math.min(.95, Number(state.traffic_index || 50) / 100)));
+          setTrafficMode("adaptive");
+          setEmergencyMode(Number(state.flood_risk || 0) >= 30 ? "flood" : state.emergency_corridor ? "fire" : "off");
+          setNightMode(state.lighting_mode === "night_adaptive");
+        }
       } catch { /* Keep the local 3D controls usable while the API is unavailable. */ }
     };
     refreshBrain();

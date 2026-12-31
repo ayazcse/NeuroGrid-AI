@@ -585,6 +585,23 @@ def test_expansion_simulation_returns_measurable_outcomes_and_timeline():
     assert payload["snapshot"]["timeline"]
 
 
+def test_expansion_supports_extended_city_scenarios():
+    scenarios = [
+        "highway_closure", "road_accident", "industrial_fire", "hospital_emergency",
+        "network_outage", "infrastructure_damage", "public_gathering",
+        "extreme_pollution", "water_shortage", "city_optimisation",
+    ]
+    for index, scenario in enumerate(scenarios):
+        response = client.post("/api/digital-twin/simulate", json={
+            "scenario": scenario, "intensity": 1.0, "horizon_years": 0
+        })
+        assert response.status_code == 200, scenario
+        payload = response.json()
+        assert payload["simulation"]["scenario"] == scenario
+        assert payload["simulation"]["affected_systems"]
+        assert payload["data_mode"] == "synthetic_simulation"
+
+
 def test_expansion_rejects_unknown_scenario():
     response = client.post("/api/digital-twin/simulate", json={"scenario": "unknown"})
     assert response.status_code == 422

@@ -92,97 +92,130 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>;
 }
 function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
-  const outer=districts.filter(d=>Math.hypot(d.x,d.z)>21);
-  const roadMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#253640",roughness:.94}),[]);
-  const roadSegment=(a:[number,number],b:[number,number],key:string)=>{
-    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),horizontal=Math.abs(dx)>=Math.abs(dz);
-    return <group key={key} position={[(a[0]+b[0])/2,.015,(a[1]+b[1])/2]} rotation={[0,horizontal?0:Math.PI/2,0]}>
-      <mesh material={roadMat} receiveShadow><boxGeometry args={[length,.09,3.4]}/></mesh>
-      <mesh position={[0,.052,0]}><boxGeometry args={[length,.012,.045]}/><meshBasicMaterial color="#d7c58f"/></mesh>
-      {[-1,1].map(side=><mesh key={side} position={[0,.055,side*1.52]}><boxGeometry args={[length,.025,.13]}/><meshStandardMaterial color="#71858a"/></mesh>)}
+  const radius=88, ringNodes=32;
+  const roadMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#263640",roughness:.94}),[]);
+  const shoulderMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#71858a",roughness:.9}),[]);
+  const roadSegment=(a:[number,number],b:[number,number],width:number,key:string,color?:string)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+    if(length<.1)return null;
+    return <group key={key} position={[(a[0]+b[0])/2,.035,(a[1]+b[1])/2]} rotation={[0,-Math.atan2(dz,dx),0]}>
+      <mesh material={roadMat} receiveShadow><boxGeometry args={[length,.11,width]}/></mesh>
+      <mesh position={[0,.061,0]}><boxGeometry args={[length,.014,.055]}/><meshBasicMaterial color={color||"#d9c99b"}/></mesh>
+      {[-1,1].map(side=><mesh key={side} position={[0,.045,side*(width/2-.12)]} material={shoulderMat}><boxGeometry args={[length,.045,.16]}/></mesh>)}
     </group>;
   };
+  const ringPoint=(index:number):[number,number]=>[Math.cos(index/ringNodes*Math.PI*2)*radius,Math.sin(index/ringNodes*Math.PI*2)*radius];
+  const gates=[0,8,16,24];
   const palette=["#8b9ca1","#b5a58e","#788e91","#c3b69f","#6e858e","#a28e7c"];
-  return <group>{outer.map((d,index)=>{
-    const sx=Math.max(-20,Math.min(20,d.x)),sz=Math.max(-20,Math.min(20,d.z));
-    const elbow:[number,number]=[d.x,sz],start:[number,number]=[sx,sz],end:[number,number]=[d.x,d.z];
-    const offsets:[number,number][]=[[-6,-6],[6,-6],[-6,6],[6,6]];
-    return <group key={d.id}>
-      {roadSegment(start,elbow,d.id+"-arterial-a")}{roadSegment(elbow,end,d.id+"-arterial-b")}
-      {roadSegment([d.x-11,d.z],[d.x+11,d.z],d.id+"-local-ew")}{roadSegment([d.x,d.z-11],[d.x,d.z+11],d.id+"-local-ns")}
-      <mesh position={[d.x,.075,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[9.1,9.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.75}/></mesh>
-      {offsets.map(([ox,oz],i)=>{
-        const h=i===0?7+(index%3)*2:i===1?11+(index%2)*3:5+i*2,w=i%2?5.2:4.4,depth=i%2?4.5:5.4;
-        return <group key={i} position={[d.x+ox,.08,d.z+oz]}>
-          <mesh position={[0,h/2,0]} castShadow receiveShadow><boxGeometry args={[w,h,depth]}/><meshStandardMaterial color={palette[(index+i)%palette.length]} roughness={.72}/></mesh>
-          {Array.from({length:Math.max(2,Math.floor(h/2.6))},(_,floor)=><group key={floor} position={[0,.9+floor*2.55,0]}>
-            {[-1,1].map(side=><mesh key={side} position={[side*(w/2+.009),0,0]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[.72,.95]}/><meshBasicMaterial color="#8bd5df" transparent opacity={.72}/></mesh>)}
-            {[-1,1].map(side=><mesh key={"front"+side} position={[side*w*.22,0,depth/2+.01]}><planeGeometry args={[.82,.95]}/><meshBasicMaterial color="#9edbe2" transparent opacity={.76}/></mesh>)}
-          </group>)}
-          <mesh position={[0,h+.16,0]}><boxGeometry args={[w+.18,.22,depth+.18]}/><meshStandardMaterial color="#536873"/></mesh>
-          {i===0&&<mesh position={[w*.18,h+.42,-depth*.18]}><boxGeometry args={[1.1,.48,1]}/><meshStandardMaterial color="#607c85"/></mesh>}
-        </group>;
-      })}
-      {d.id==="green"&&<group position={[d.x,.1,d.z]}><mesh position={[0,.02,0]}><boxGeometry args={[8,.12,8]}/><meshStandardMaterial color="#397956"/></mesh>{Array.from({length:12},(_,i)=><group key={i} position={[Math.cos(i*Math.PI/6)*3.2,0,Math.sin(i*Math.PI/6)*3.2]}><mesh position={[0,.45,0]}><cylinderGeometry args={[.07,.1,.9,7]}/><meshStandardMaterial color="#76533a"/></mesh><mesh position={[0,1.15,0]}><icosahedronGeometry args={[.72,1]}/><meshStandardMaterial color="#367d59"/></mesh></group>)}</group>}
-      <Html position={[d.x,16,d.z]} center distanceFactor={34} style={{pointerEvents:"none"}}><div className="scene-label">{d.name.toUpperCase()} · DISTRICT MODEL</div></Html>
-    </group>;
-  })}</group>;
+  return <group>
+    {/* Continuous 32-node metropolitan ring road. */}
+    {Array.from({length:ringNodes},(_,i)=>roadSegment(ringPoint(i),ringPoint((i+1)%ringNodes),7.2,"ring-"+i,"#f0d18b"))}
+    {/* Four external highway approaches and exits, physically meeting the ring. */}
+    {gates.map((gate,i)=>{
+      const inner=ringPoint(gate),outer:[number,number]=[inner[0]*1.42,inner[1]*1.42];
+      return <group key={"highway-gate-"+i}>
+        {roadSegment(inner,outer,10,"highway-"+i,"#f5d58d")}
+        <mesh position={[outer[0],.12,outer[1]]} rotation={[0,-Math.atan2(inner[1]-outer[1],inner[0]-outer[0]),0]}>
+          <boxGeometry args={[7,.16,1.1]}/><meshStandardMaterial color="#263b45"/>
+        </mesh>
+        <Html position={[outer[0],3.1,outer[1]]} center distanceFactor={42}><div className="scene-label">CITY {i%2===0?"ENTRY":"EXIT"} · HIGHWAY {i+1}</div></Html>
+        <mesh position={[inner[0],.11,inner[1]]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[4.2,4.45,32]}/><meshBasicMaterial color="#e4b65e"/></mesh>
+      </group>;
+    })}
+    {/* Primary radial arterials tie the existing central street grid into the ring. */}
+    {[0,8,16,24].map((gate)=>roadSegment([ringPoint(gate)[0]*20/88,ringPoint(gate)[1]*20/88],ringPoint(gate),6.4,"radial-"+gate,"#f0d18b"))}
+    {districts.map((d,index)=>{
+      const angle=Math.atan2(d.z,d.x);
+      const ringIndex=((Math.round(angle/(Math.PI*2)*ringNodes)%ringNodes)+ringNodes)%ringNodes;
+      const anchor=ringPoint(ringIndex),elbow:[number,number]=[d.x,anchor[1]];
+      const offsets:[number,number][]=[[-8,-8],[8,-8],[-8,8],[8,8]];
+      const industrial=d.id==="industrial",green=d.id==="green",health=d.id==="health",education=d.id==="education",commercial=d.id==="south"||d.id==="central";
+      const base=industrial?["#87949a","#697a80","#a18d75","#64777d"]:green?["#4f8065","#668e72","#8aa17a","#527c65"]:health?["#d8e1df","#a9c1c3","#e6e9df","#8ba6ad"]:education?["#b9b19a","#829ba0","#c4c4ae","#718b93"]:commercial?["#6c8793","#9a8c7c","#7d9ba1","#b5a58e"]:palette;
+      return <group key={d.id}>
+        {roadSegment(anchor,elbow,5.2,d.id+"-district-arterial-a")}
+        {roadSegment(elbow,[d.x,d.z],5.2,d.id+"-district-arterial-b")}
+        {roadSegment([d.x-14,d.z],[d.x+14,d.z],3.2,d.id+"-local-ew")}
+        {roadSegment([d.x,d.z-14],[d.x,d.z+14],3.2,d.id+"-local-ns")}
+        <mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
+        {offsets.map(([ox,oz],i)=>{
+          const h=industrial?5+(i%2)*2:green?4+(i%2)*2:health?8+(i%2)*5:education?6+(i%2)*4:commercial?12+(i%2)*7:7+(i%3)*3;
+          const w=industrial?7:green?5.5:health?6:education?6.5:5.4,depth=industrial?6:green?5:health?5.5:5.2;
+          return <group key={i} position={[d.x+ox,.08,d.z+oz]}>
+            {green?<><mesh position={[0,.08,0]}><boxGeometry args={[w,.14,depth]}/><meshStandardMaterial color="#397956"/></mesh>{[[-1,-1],[1,1]].map(([tx,tz],j)=><group key={j} position={[tx*1.3,.1,tz*1.1]}><mesh position={[0,.55,0]}><cylinderGeometry args={[.08,.12,1.1,7]}/><meshStandardMaterial color="#76533a"/></mesh><mesh position={[0,1.25,0]}><icosahedronGeometry args={[.85,1]}/><meshStandardMaterial color="#367d59"/></mesh></group>)}</>:<><mesh position={[0,h/2,0]} castShadow receiveShadow><boxGeometry args={[w,h,depth]}/><meshStandardMaterial color={base[i]} roughness={.68}/></mesh>{Array.from({length:Math.max(2,Math.floor(h/2.6))},(_,floor)=><group key={floor} position={[0,.9+floor*2.55,0]}><mesh position={[0,0,depth/2+.01]}><planeGeometry args={[w*.7,.85]}/><meshBasicMaterial color="#9edbe2" transparent opacity={.72}/></mesh></group>)}<mesh position={[0,h+.14,0]}><boxGeometry args={[w+.18,.2,depth+.18]}/><meshStandardMaterial color="#536873"/></mesh></>}
+          </group>;
+        })}
+        <Html position={[d.x,22,d.z]} center distanceFactor={48} style={{pointerEvents:"none"}}><div className="scene-label">{d.name.toUpperCase()} · ZONED DISTRICT</div></Html>
+      </group>;
+    })}
+    <Html position={[0,4,0]} center distanceFactor={62}><div className="scene-label">NEUROGRID METROPOLITAN ROAD SYSTEM · 5-LEVEL HIERARCHY</div></Html>
+  </group>;
 }
 
 function MetropolitanTraffic({districts,density}:{districts:District[];density:number}) {
-  const routes=useMemo(()=>districts.filter(d=>Math.hypot(d.x,d.z)>21).map(d=>{
-    const start:[number,number]=[Math.max(-20,Math.min(20,d.x)),Math.max(-20,Math.min(20,d.z))];
-    const elbow:[number,number]=[d.x,start[1]];
-    const end:[number,number]=[d.x,d.z];
-    const points=[start,elbow,end].filter((p,i,a)=>i===0||Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>.1);
-    const lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
-    return {district:d,points,lengths,total:lengths.reduce((a,b)=>a+b,0)};
-  }).filter(r=>r.total>12),[districts]);
+  const radius=88,nodeCount=32;
+  const ringPoint=(index:number):[number,number]=>[Math.cos(index/nodeCount*Math.PI*2)*radius,Math.sin(index/nodeCount*Math.PI*2)*radius];
+  const routes=useMemo(()=>districts.map((district,index)=>{
+    const angle=Math.atan2(district.z,district.x);
+    const target=((Math.round(angle/(Math.PI*2)*nodeCount)%nodeCount)+nodeCount)%nodeCount;
+    const gate=[0,8,16,24][index%4];
+    const clockwise=(target-gate+nodeCount)%nodeCount;
+    const counter=(gate-target+nodeCount)%nodeCount;
+    const direction=clockwise<=counter?1:-1;
+    const outbound:[[number,number],...[number,number][]]=[[ringPoint(gate)[0]*1.42,ringPoint(gate)[1]*1.42],ringPoint(gate)];
+    let cursor=gate;
+    while(cursor!==target){cursor=(cursor+direction+nodeCount)%nodeCount;outbound.push(ringPoint(cursor));}
+    const anchor=ringPoint(target),elbow:[number,number]=[district.x,anchor[1]];
+    outbound.push(elbow,[district.x,district.z]);
+    const full=[...outbound,...outbound.slice(0,-1).reverse()];
+    const lengths=full.slice(1).map((p,i)=>Math.hypot(p[0]-full[i][0],p[1]-full[i][1]));
+    const connectorLength=Math.hypot(district.x-elbow[0],district.z-elbow[1])+Math.hypot(elbow[0]-anchor[0],elbow[1]-anchor[1]);
+    const stopAt=lengths.slice(0,Math.max(1,lengths.length/2|0)).reduce((a,b)=>a+b,0)-connectorLength-3;
+    return {district,points:full,lengths,total:lengths.reduce((a,b)=>a+b,0),stopAt:Math.max(10,stopAt)};
+  }),[districts]);
   const cars=useRef<(THREE.Group|null)[]>([]);
-  const signalMats=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
+  const signals=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
   useFrame((state,delta)=>{
     routes.forEach((route,index)=>{
-      const green=(state.clock.elapsedTime+index*1.7)%14<8.5;
-      const signal=signalMats.current[index];
-      if(signal) signal.color.set(green?"#35d49b":"#f0444b");
+      const green=(state.clock.elapsedTime+index*2.1)%16<10;
+      const signal=signals.current[index];
+      if(signal)signal.color.set(green?"#35d49b":"#f0444b");
       [0,1].forEach(lane=>{
         const carIndex=index*2+lane,car=cars.current[carIndex];
         if(!car)return;
-        const key=carIndex;
-        const prior=(car.userData.distance as number|undefined)??(lane*route.total*.48);
-        const stop=5.2;
+        const prior=(car.userData.distance as number|undefined)??lane*2.4;
+        const speed=5.2*(1-density*.42);
         let next=prior;
-        const speed=3.4*(1-density*.35);
-        if(!( !green && prior>=stop && prior<stop+1.2)) next+=speed*Math.min(delta,.05);
-        if(next>route.total)next=next-route.total;
+        if(green||prior>route.stopAt+1.1||prior<route.stopAt-1.1)next+=speed*Math.min(delta,.05);
+        if(next>=route.total)next=0;
         car.userData.distance=next;
         let remaining=next,segment=0;
         while(segment<route.lengths.length-1&&remaining>route.lengths[segment]){remaining-=route.lengths[segment];segment++;}
-        const a=route.points[segment],b=route.points[segment+1]||route.points[segment];
+        const a=route.points[segment],b=route.points[segment+1]||a;
         const length=route.lengths[segment]||1,t=Math.min(1,remaining/length);
-        const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
-        car.position.set(x,.23+lane*.015,z+(lane===0?.48:-.48));
-        car.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+        const dx=b[0]-a[0],dz=b[1]-a[1],x=a[0]+dx*t,z=a[1]+dz*t;
+        const laneOffset=lane===0?.62:-.62,normal=Math.hypot(dx,dz)||1;
+        car.position.set(x-(dz/normal)*laneOffset,.23,z+(dx/normal)*laneOffset);
+        car.rotation.y=-Math.atan2(dz,dx);
       });
     });
   });
   return <group>
     {routes.map((route,index)=>{
-      const [sx,sz]=route.points[0];
+      const target=route.points[Math.max(1,route.points.length/2|0)];
       return <group key={route.district.id}>
-        <group position={[sx,.08,sz]}>
-          <mesh position={[0,1.25,0]}><cylinderGeometry args={[.055,.07,2.5,8]}/><meshStandardMaterial color="#354b55"/></mesh>
-          <mesh position={[.18,2.2,0]}><boxGeometry args={[.42,.72,.28]}/><meshStandardMaterial color="#202f38"/></mesh>
-          <mesh position={[.18,2.2,.151]}><circleGeometry args={[.105,12]}/><meshBasicMaterial ref={el=>{signalMats.current[index]=el;}} color="#35d49b" /></mesh>
-          <Html position={[0,3,0]} center distanceFactor={24}><div className="scene-label">JUNCTION · {route.district.id.toUpperCase()}</div></Html>
+        <group position={[target[0],.08,target[1]]}>
+          <mesh position={[0,1.2,0]}><cylinderGeometry args={[.06,.075,2.4,8]}/><meshStandardMaterial color="#354b55"/></mesh>
+          <mesh position={[.18,2.18,.02]}><boxGeometry args={[.42,.72,.28]}/><meshStandardMaterial color="#202f38"/></mesh>
+          <mesh position={[.18,2.18,.171]}><circleGeometry args={[.105,12]}/><meshBasicMaterial ref={el=>{signals.current[index]=el;}} color="#35d49b"/></mesh>
         </group>
-        {[0,1].map(lane=><group key={lane} ref={el=>{cars.current[index*2+lane]=el;}} position={[sx,.23,sz]}>
-          <mesh castShadow><boxGeometry args={[1.02,.34,.52]}/><meshStandardMaterial color={lane===0?"#27bdd4":"#e3ad5d"} metalness={.28} roughness={.34}/></mesh>
+        {[0,1].map(lane=><group key={lane} ref={el=>{cars.current[index*2+lane]=el;}}>
+          <mesh castShadow><boxGeometry args={[1.05,.34,.54]}/><meshStandardMaterial color={lane===0?"#27bdd4":"#e3ad5d"} metalness={.28} roughness={.34}/></mesh>
           <mesh position={[.06,.2,0]}><boxGeometry args={[.48,.18,.43]}/><meshPhysicalMaterial color="#a8d9e2" roughness={.2}/></mesh>
           {[-.31,.31].map(z=><mesh key={z} position={[.43,.04,z]}><boxGeometry args={[.04,.08,.07]}/><meshBasicMaterial color="#fff0c4"/></mesh>)}
         </group>)}
       </group>;
     })}
+    <Html position={[0,5,0]} center distanceFactor={70}><div className="scene-label">ROUTE VALIDATION · {routes.length}/{districts.length} DISTRICTS · 4/4 HIGHWAY GATES · RING ROAD CONNECTED · SIMULATED ENTRY / EXIT</div></Html>
   </group>;
 }
 

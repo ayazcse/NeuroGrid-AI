@@ -400,8 +400,8 @@ def claim_city_brain_job(*, lease_seconds: int = 300) -> dict | None:
             WHERE ((status IN ('queued','retry') AND available_at <= NOW())
                 OR (status = 'running' AND lease_until < NOW()))
             ORDER BY created_at ASC
-            FOR UPDATE SKIP LOCKED
             LIMIT 1
+            FOR UPDATE SKIP LOCKED
         """)).mappings().first()
         if not row:
             return None

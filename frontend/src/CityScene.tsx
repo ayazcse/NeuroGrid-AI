@@ -118,7 +118,7 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
         <mesh position={[outer[0],.12,outer[1]]} rotation={[0,-Math.atan2(inner[1]-outer[1],inner[0]-outer[0]),0]}>
           <boxGeometry args={[7,.16,1.1]}/><meshStandardMaterial color="#263b45"/>
         </mesh>
-        <Html position={[outer[0],3.1,outer[1]]} center distanceFactor={42}><div className="scene-label">CITY {i%2===0?"ENTRY":"EXIT"} · HIGHWAY {i+1}</div></Html>
+        <Html position={[outer[0],3.1,outer[1]]} center distanceFactor={42}><div className="scene-label">CITY ENTRY / EXIT · {["EAST","SOUTH","WEST","NORTH"][i]} HIGHWAY {i+1}</div></Html>
         <mesh position={[inner[0],.11,inner[1]]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[4.2,4.45,32]}/><meshBasicMaterial color="#e4b65e"/></mesh>
       </group>;
     })}
@@ -142,6 +142,15 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
         {roadSegment([d.x+14,d.z-22],[d.x+14,d.z+22],2.8,d.id+"-local-grid-e")}
         {d.id==="health"&&roadSegment([d.x+8,d.z+14],[d.x+8,d.z+10],2.6,"health-hospital-access")}
         <mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
+        {d.id==="green"&&<group position={[d.x+8,.12,d.z+8]}>
+          <mesh position={[0,.02,0]}><boxGeometry args={[11,.16,11]}/><meshStandardMaterial color="#397956" roughness={1}/></mesh>
+          <mesh position={[0,.12,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[3.7,3.9,48]}/><meshStandardMaterial color="#c9b88f"/></mesh>
+          {Array.from({length:8},(_,i)=><group key={i} position={[Math.cos(i*Math.PI/4)*4.3,0,Math.sin(i*Math.PI/4)*4.3]}>
+            <mesh position={[0,.55,0]}><cylinderGeometry args={[.09,.13,1.1,7]}/><meshStandardMaterial color="#76533a"/></mesh>
+            <mesh position={[0,1.35,0]}><icosahedronGeometry args={[.95,1]}/><meshStandardMaterial color="#367d59"/></mesh>
+          </group>)}
+          <Html position={[0,2.8,0]} center distanceFactor={32}><div className="scene-label">GREEN DISTRICT · PUBLIC PARK</div></Html>
+        </group>}
         {offsets.map(([ox,oz],i)=>{
           const h=industrial?5+(i%2)*2:green?4+(i%2)*2:health?8+(i%2)*5:education?6+(i%2)*4:commercial?12+(i%2)*7:7+(i%3)*3;
           const w=industrial?7:green?5.5:health?6:education?6.5:5.4,depth=industrial?6:green?5:health?5.5:5.2;
@@ -291,7 +300,7 @@ const BIM_ASSETS: BIMAsset[] = (() => {
     {id:"green",name:"Green Recreation",x:38,z:-68,category:"Recreation"}
   ];
   zones.forEach((zone,zoneIndex)=>{
-    if(zone.id==="industrial") return; // The dedicated industrial campus below occupies this service parcel.
+    if(zone.id==="industrial"||zone.id==="green") return; // Dedicated industrial and recreation parcels are modelled separately.
     [[-8,-8],[8,-8],[-8,8],[8,8]].forEach(([ox,oz],i)=>{
       const industrial=zone.id==="industrial";
       const green=zone.id==="green";
@@ -1084,7 +1093,7 @@ function SchoolStudents(){
 
 function Terrain() {
   const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(160, 160, 64, 64);
+    const g = new THREE.PlaneGeometry(340, 340, 96, 96);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getY(i);
@@ -1093,7 +1102,7 @@ function Terrain() {
     g.computeVertexNormals();
     return g;
   }, []);
-  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[8, -0.12, -8]} receiveShadow><meshStandardMaterial color="#263f43" roughness={0.98} /></mesh>;
+  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow><meshStandardMaterial color="#263f43" roughness={0.98} /></mesh>;
 }
 
 type LayerVisibility = { buildings: boolean; roads: boolean; green: boolean; flood: boolean; air: boolean; sensors: boolean };

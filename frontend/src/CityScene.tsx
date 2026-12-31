@@ -25,11 +25,13 @@ function RoadNetwork() {
     {Array.from({length:22},(_,i)=><mesh key={"v"+i} position={[p,.078,-21+i*2]}><boxGeometry args={[.035,.012,p===0?.95:.58]}/><meshBasicMaterial color={p===0?"#e4c77c":"#e7e0c9"}/></mesh>)}
     {p===0&&<><mesh position={[0,.078,0]}><boxGeometry args={[48,.012,.035]}/><meshBasicMaterial color="#e4c77c"/></mesh><mesh position={[0,.078,0]}><boxGeometry args={[.035,.012,48]}/><meshBasicMaterial color="#e4c77c"/></mesh></>}
   </group>})}
-  {roads.flatMap(x=>roads.map(z=><group key={x+":"+z} position={[x,.087,z]}>
-    {Array.from({length:6},(_,i)=><mesh key={i} position={[-.82+i*.33,0,-1]}><boxGeometry args={[.2,.012,.42]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
-    {Array.from({length:6},(_,i)=><mesh key={"b"+i} position={[-.82+i*.33,0,1]}><boxGeometry args={[.2,.012,.42]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
-    {Array.from({length:6},(_,i)=><mesh key={"l"+i} position={[-1,0,-.82+i*.33]}><boxGeometry args={[.42,.012,.2]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
-    {Array.from({length:6},(_,i)=><mesh key={"r"+i} position={[1,0,-.82+i*.33]}><boxGeometry args={[.42,.012,.2]}/><meshBasicMaterial color="#f3eee0"/></mesh>)}
+  {roads.flatMap(x=>roads.map(z=><group key={x+":"+z} position={[x,.088,z]}>
+    {/* Four full-width zebra crossings at every junction, set back from the conflict box. */}
+    {[-1,1].flatMap(side=>Array.from({length:9},(_,i)=><mesh key={"h"+side+"-"+i} position={[-1.12+i*.28,0,side*1.82]}><boxGeometry args={[.17,.018,.72]}/><meshBasicMaterial color="#f7f5ec"/></mesh>))}
+    {[-1,1].flatMap(side=>Array.from({length:9},(_,i)=><mesh key={"v"+side+"-"+i} position={[side*1.82,0,-1.12+i*.28]}><boxGeometry args={[.72,.018,.17]}/><meshBasicMaterial color="#f7f5ec"/></mesh>))}
+    {/* Stop bars before the zebra crossing. */}
+    {[-1,1].map(side=><mesh key={"stop-h"+side} position={[0,0,side*2.28]}><boxGeometry args={[2.5,.02,.12]}/><meshBasicMaterial color="#f4f0df"/></mesh>)}
+    {[-1,1].map(side=><mesh key={"stop-v"+side} position={[side*2.28,0,0]}><boxGeometry args={[.12,.02,2.5]}/><meshBasicMaterial color="#f4f0df"/></mesh>)}
   </group>))}
   </group>;
 }

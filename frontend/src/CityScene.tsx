@@ -647,9 +647,9 @@ function CentralPark() {
   return <group position={[0,.1,0]}>
     <mesh position={[0,.02,0]}><boxGeometry args={[9.2,.12,9.2]}/><meshStandardMaterial color="#426f55" roughness={1}/></mesh>
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,.09,0]}><ringGeometry args={[2.65,2.95,64]}/><meshStandardMaterial color="#d5c9a9" roughness={.9}/></mesh>
-    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.1,0]}><circleGeometry args={[2.55,64]}/><meshStandardMaterial color="#347d91" roughness={.24} metalness:.12/></mesh>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.1,0]}><circleGeometry args={[2.55,64]}/><meshStandardMaterial color="#347d91" roughness={.24} metalness={0.12}/></mesh>
     <mesh position={[0,.42,0]}><cylinderGeometry args={[.48,.62,.7,24]}/><meshStandardMaterial color="#d8d1bd"/></mesh>
-    <mesh position={[0,.82,0]}><sphereGeometry args={[.36,20,14]}/><meshStandardMaterial color="#a8d9e1" emissive="#347c8a" emissiveIntensity:.25/></mesh>
+    <mesh position={[0,.82,0]}><sphereGeometry args={[.36,20,14]}/><meshStandardMaterial color="#a8d9e1" emissive="#347c8a" emissiveIntensity={0.25}/></mesh>
     {trees.map(([x,z],i)=><TreeModel key={i} position={[x,.12,z]} scale={.8+(i%3)*.12}/>)}
     {[-1,1].map(side=><group key={side} position={[side*3.1,.13,0]}><mesh><boxGeometry args={[1.05,.18,.32]}/><meshStandardMaterial color="#8c7557"/></mesh><mesh position={[0,.28,-.12]}><boxGeometry args={[1.05,.07,.07]}/><meshStandardMaterial color="#d3c7a8"/></mesh></group>)}
   </group>;
@@ -659,19 +659,19 @@ function MetroTransit() {
   const train = useRef<THREE.Group>(null);
   useFrame(state => { if (train.current) train.current.position.x = -23 + ((state.clock.elapsedTime*2.1)%46); });
   return <group>
-    <mesh position={[0,2.9,-10]} castShadow receiveShadow><boxGeometry args={[50,.34,2.1]}/><meshStandardMaterial color="#536875" metalness:.42 roughness:.48/></mesh>
-    {[-.72,.72].map(z=><mesh key={z} position={[0,3.1,-10+z]}><boxGeometry args={[50,.08,.12]}/><meshStandardMaterial color="#b8c6c9" metalness:.75 roughness:.25/></mesh>)}
+    <mesh position={[0,2.9,-10]} castShadow receiveShadow><boxGeometry args={[50,.34,2.1]}/><meshStandardMaterial color="#536875" metalness={0.42} roughness={0.48}/></mesh>
+    {[-.72,.72].map(z=><mesh key={z} position={[0,3.1,-10+z]}><boxGeometry args={[50,.08,.12]}/><meshStandardMaterial color="#b8c6c9" metalness={0.75} roughness={0.25}/></mesh>)}
     {Array.from({length:17},(_,i)=><group key={i} position={[-23+i*2.85,0,-10]}><mesh position={[0,1.43,0]}><cylinderGeometry args={[.22,.32,2.85,10]}/><meshStandardMaterial color="#6f858e" roughness:.7/></mesh><mesh position={[0,2.88,0]}><boxGeometry args={[.85,.12,2.5]}/><meshStandardMaterial color="#778d93"/></mesh></group>)}
     <group position={[0,3.12,-10]}>
-      <mesh><boxGeometry args={[8,.2,4.2]}/><meshStandardMaterial color="#526b78" metalness:.3/></mesh>
-      <mesh position={[0,.52,0]}><boxGeometry args={[7.5,.82,3.7]}/><meshPhysicalMaterial color="#6c9ca8" transparent opacity:.52 roughness:.18 metalness:.2/></mesh>
+      <mesh><boxGeometry args={[8,.2,4.2]}/><meshStandardMaterial color="#526b78" metalness={0.3}/></mesh>
+      <mesh position={[0,.52,0]}><boxGeometry args={[7.5,.82,3.7]}/><meshPhysicalMaterial color="#6c9ca8" transparent opacity={0.52} roughness={0.18} metalness={0.2}/></mesh>
       <mesh position={[0,1.02,0]}><boxGeometry args={[8,.12,4.2]}/><meshStandardMaterial color="#c1c9c8"/></mesh>
       <Html position={[0,1.2,0]} center distanceFactor={16}><div className="scene-label">NEUROGRID METRO STATION</div></Html>
     </group>
     <group ref={train} position={[-23,3.62,-10]}>
       {[0,1,2,3].map(i=><group key={i} position={[i*2.45,0,0]}>
-        <mesh castShadow><boxGeometry args={[2.3,.82,1.35]}/><meshStandardMaterial color="#e5e9e7" metalness:.22 roughness:.28/></mesh>
-        <mesh position={[0,.08,.69]}><boxGeometry args={[1.82,.38,.025]}/><meshPhysicalMaterial color="#397e91" roughness:.16 metalness:.28/></mesh>
+        <mesh castShadow><boxGeometry args={[2.3,.82,1.35]}/><meshStandardMaterial color="#e5e9e7" metalness={0.22} roughness={0.28}/></mesh>
+        <mesh position={[0,.08,.69]}><boxGeometry args={[1.82,.38,.025]}/><meshPhysicalMaterial color="#397e91" roughness={0.16} metalness={0.28}/></mesh>
         <mesh position={[0,-.43,0]}><boxGeometry args={[1.7,.08,1.1]}/><meshStandardMaterial color="#293840"/></mesh>
         <mesh position={[0,.43,0]}><boxGeometry args={[2.18,.06,1.28]}/><meshStandardMaterial color="#d3a85f"/></mesh>
       </group>)}

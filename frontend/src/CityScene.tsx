@@ -972,6 +972,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
   const emergencyPriority = emergencyMode !== "off";
+  const vehicleIncidentMode: EmergencyMode = emergencyMode === "off" && Number(brainState?.state?.vehicle_reroutes || 0) > 0 ? "road" : emergencyMode;
   const [predictedTraffic, setPredictedTraffic] = useState<number | null>(null);
   const [forecastStatus, setForecastStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   useEffect(() => {
@@ -1035,7 +1036,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
 
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={vehicleIncidentMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />

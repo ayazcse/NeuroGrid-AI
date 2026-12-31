@@ -13,7 +13,7 @@ const SCENE_PRESETS: Record<TwinScene, { position: [number,number,number]; targe
   traffic: { position:[0,52,66], target:[8,0,-8], label:"Traffic operations" },
   emergency: { position:[54,48,54], target:[8,0,-8], label:"Emergency response" },
   environment: { position:[82,92,82], target:[8,0,-8], label:"Environment" },
-  industrial: { position:[39,19,-28], target:[28,2,-16], label:"Industrial zone" },
+  industrial: { position:[96,55,-62], target:[75,2,-41], label:"Industrial zone" },
   aviation: { position:[0,39,36], target:[0,0,0], label:"Aviation" }
 };
 function SceneCamera({ scene, focusAsset, controlsRef }: { scene: TwinScene; focusAsset: BIMAsset | null; controlsRef: React.RefObject<any> }) {
@@ -141,7 +141,8 @@ function MetropolitanDistrictNetwork({districts,showRoads,showGreen}:{districts:
         {roadSegment([d.x-22,d.z+14],[d.x+22,d.z+14],2.8,d.id+"-local-grid-s")}
         {roadSegment([d.x-14,d.z-22],[d.x-14,d.z+22],2.8,d.id+"-local-grid-w")}
         {roadSegment([d.x+14,d.z-22],[d.x+14,d.z+22],2.8,d.id+"-local-grid-e")}
-        {d.id==="health"&&roadSegment([d.x+8,d.z+14],[d.x+8,d.z+10],2.6,"health-hospital-access")}
+        {d.id==="health"&&<>{roadSegment([d.x+8,d.z+14],[d.x+8,d.z+10],2.6,"health-hospital-access")}{roadSegment([d.x-8,d.z],[d.x-8,d.z-4],2.6,"health-diagnostics-access")}</>}
+        {d.id==="industrial"&&roadSegment([d.x+14,d.z-7],[d.x+12.2,d.z-7],2.6,"industrial-service-access")}
         {showRoads&&<mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
         {showGreen&&d.id==="green"&&<group position={[d.x+8,.12,d.z+8]}>
           <mesh position={[0,.02,0]}><boxGeometry args={[11,.16,11]}/><meshStandardMaterial color="#397956" roughness={1}/></mesh>
@@ -303,6 +304,7 @@ const BIM_ASSETS: BIMAsset[] = (() => {
   zones.forEach((zone,zoneIndex)=>{
     if(zone.id==="industrial"||zone.id==="green") return; // Dedicated industrial and recreation parcels are modelled separately.
     [[-8,-8],[8,-8],[-8,8],[8,8]].forEach(([ox,oz],i)=>{
+      if(zone.id==="health"&&i===0)return; // Reserved for the community hospital.
       const industrial=zone.id==="industrial";
       const green=zone.id==="green";
       const h=industrial?5.5+(i%2)*1.5:green?4.5+(i%2):zone.id==="central"||zone.id==="east"?16+(i%3)*5:7.5+(i%3)*2.5;
@@ -311,7 +313,7 @@ const BIM_ASSETS: BIMAsset[] = (() => {
   });
   [-12,-8,-4,4,8,12].forEach((x,i)=>items.push({id:`shop-${i}`,name:`South Commercial Retail ${i+1}`,category:"Commercial",x,z:62,w:2.2,d:1.7,h:4.2}));
   items.push(
-    {id:"hospital",name:"NeuroGrid Metropolitan Hospital",category:"Healthcare",x:44,z:38,w:8,d:7,h:13},
+    {id:"hospital",name:"Healthcare Research & Diagnostics Centre",category:"Healthcare",x:36,z:30,w:7,d:6,h:10},
     {id:"school",name:"NEUROGRID University & Research Campus",category:"Education",x:-44,z:42,w:8,d:7,h:9},
     {id:"mosque",name:"Community Mosque",category:"Religious",x:-52,z:0,w:4,d:4,h:7},
     {id:"community",name:"Civic Government Centre",category:"Public",x:-38,z:-38,w:5,d:4.5,h:8},

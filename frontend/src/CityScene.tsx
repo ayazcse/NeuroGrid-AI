@@ -7,12 +7,12 @@ import OSMContext from "./OSMContext";
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 type TwinScene = "overview" | "street" | "bim" | "traffic" | "emergency" | "environment" | "industrial" | "aviation";
 const SCENE_PRESETS: Record<TwinScene, { position: [number,number,number]; target: [number,number,number]; label: string }> = {
-  overview: { position:[25,27,28], target:[0,0,0], label:"City overview" },
+  overview: { position:[82,92,82], target:[8,0,-8], label:"Metropolitan overview" },
   street: { position:[2.5,4.2,8.5], target:[0,0,0], label:"Street level" },
   bim: { position:[25,19,24], target:[20,4,10], label:"BIM explorer" },
-  traffic: { position:[0,23,27], target:[0,0,0], label:"Traffic operations" },
-  emergency: { position:[26,24,24], target:[5,0,5], label:"Emergency response" },
-  environment: { position:[29,33,27], target:[0,0,0], label:"Environment" },
+  traffic: { position:[0,52,66], target:[8,0,-8], label:"Traffic operations" },
+  emergency: { position:[54,48,54], target:[8,0,-8], label:"Emergency response" },
+  environment: { position:[82,92,82], target:[8,0,-8], label:"Environment" },
   industrial: { position:[39,19,-28], target:[28,2,-16], label:"Industrial zone" },
   aviation: { position:[0,39,36], target:[0,0,0], label:"Aviation" }
 };
@@ -91,6 +91,44 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>))}
   </group>;
 }
+function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
+  const outer=districts.filter(d=>Math.hypot(d.x,d.z)>21);
+  const roadMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#253640",roughness:.94}),[]);
+  const roadSegment=(a:[number,number],b:[number,number],key:string)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),horizontal=Math.abs(dx)>=Math.abs(dz);
+    return <group key={key} position={[(a[0]+b[0])/2,.015,(a[1]+b[1])/2]} rotation={[0,horizontal?0:Math.PI/2,0]}>
+      <mesh material={roadMat} receiveShadow><boxGeometry args={[length,.09,3.4]}/></mesh>
+      <mesh position={[0,.052,0]}><boxGeometry args={[length,.012,.045]}/><meshBasicMaterial color="#d7c58f"/></mesh>
+      {[-1,1].map(side=><mesh key={side} position={[0,.055,side*1.52]}><boxGeometry args={[length,.025,.13]}/><meshStandardMaterial color="#71858a"/></mesh>)}
+    </group>;
+  };
+  const palette=["#8b9ca1","#b5a58e","#788e91","#c3b69f","#6e858e","#a28e7c"];
+  return <group>{outer.map((d,index)=>{
+    const sx=Math.max(-20,Math.min(20,d.x)),sz=Math.max(-20,Math.min(20,d.z));
+    const elbow:[number,number]=[d.x,sz],start:[number,number]=[sx,sz],end:[number,number]=[d.x,d.z];
+    const offsets:[number,number][]=[[-6,-6],[6,-6],[-6,6],[6,6]];
+    return <group key={d.id}>
+      {roadSegment(start,elbow,d.id+"-arterial-a")}{roadSegment(elbow,end,d.id+"-arterial-b")}
+      {roadSegment([d.x-11,d.z],[d.x+11,d.z],d.id+"-local-ew")}{roadSegment([d.x,d.z-11],[d.x,d.z+11],d.id+"-local-ns")}
+      <mesh position={[d.x,.075,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[9.1,9.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.75}/></mesh>
+      {offsets.map(([ox,oz],i)=>{
+        const h=i===0?7+(index%3)*2:i===1?11+(index%2)*3:5+i*2,w=i%2?5.2:4.4,depth=i%2?4.5:5.4;
+        return <group key={i} position={[d.x+ox,.08,d.z+oz]}>
+          <mesh position={[0,h/2,0]} castShadow receiveShadow><boxGeometry args={[w,h,depth]}/><meshStandardMaterial color={palette[(index+i)%palette.length]} roughness={.72}/></mesh>
+          {Array.from({length:Math.max(2,Math.floor(h/2.6))},(_,floor)=><group key={floor} position={[0,.9+floor*2.55,0]}>
+            {[-1,1].map(side=><mesh key={side} position={[side*(w/2+.009),0,0]} rotation={[0,Math.PI/2,0]}><planeGeometry args={[.72,.95]}/><meshBasicMaterial color="#8bd5df" transparent opacity={.72}/></mesh>)}
+            {[-1,1].map(side=><mesh key={"front"+side} position={[side*w*.22,0,depth/2+.01]}><planeGeometry args={[.82,.95]}/><meshBasicMaterial color="#9edbe2" transparent opacity={.76}/></mesh>)}
+          </group>)}
+          <mesh position={[0,h+.16,0]}><boxGeometry args={[w+.18,.22,depth+.18]}/><meshStandardMaterial color="#536873"/></mesh>
+          {i===0&&<mesh position={[w*.18,h+.42,-depth*.18]}><boxGeometry args={[1.1,.48,1]}/><meshStandardMaterial color="#607c85"/></mesh>}
+        </group>;
+      })}
+      {d.id==="green"&&<group position={[d.x,.1,d.z]}><mesh position={[0,.02,0]}><boxGeometry args={[8,.12,8]}/><meshStandardMaterial color="#397956"/></mesh>{Array.from({length:12},(_,i)=><group key={i} position={[Math.cos(i*Math.PI/6)*3.2,0,Math.sin(i*Math.PI/6)*3.2]}><mesh position={[0,.45,0]}><cylinderGeometry args={[.07,.1,.9,7]}/><meshStandardMaterial color="#76533a"/></mesh><mesh position={[0,1.15,0]}><icosahedronGeometry args={[.72,1]}/><meshStandardMaterial color="#367d59"/></mesh></group>)}</group>}
+      <Html position={[d.x,16,d.z]} center distanceFactor={34} style={{pointerEvents:"none"}}><div className="scene-label">{d.name.toUpperCase()} · DISTRICT MODEL</div></Html>
+    </group>;
+  })}</group>;
+}
+
 function SmartSceneLabel({position,children,forceVisible=false,maxDistance=18}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
   const ref=useRef<THREE.Group>(null);
   const {camera}=useThree();
@@ -937,7 +975,7 @@ function SchoolStudents(){
 
 function Terrain() {
   const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(50, 50, 32, 32);
+    const g = new THREE.PlaneGeometry(160, 160, 64, 64);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getY(i);
@@ -946,7 +984,7 @@ function Terrain() {
     g.computeVertexNormals();
     return g;
   }, []);
-  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow><meshStandardMaterial color="#263f43" roughness={0.98} /></mesh>;
+  return <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[8, -0.12, -8]} receiveShadow><meshStandardMaterial color="#263f43" roughness={0.98} /></mesh>;
 }
 
 type LayerVisibility = { buildings: boolean; roads: boolean; green: boolean; flood: boolean; air: boolean; sensors: boolean };
@@ -1132,7 +1170,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       <label className="city-select-label">Incident mode<select value={emergencyMode} onChange={e=>setEmergencyMode(e.target.value as EmergencyMode)}><option value="off">No incident</option><option value="fire">Fire</option><option value="flood">Flood</option><option value="evacuation">Evacuation</option><option value="crowd">Crowd</option><option value="road">Road damage</option></select></label>
       <label className="city-tool-toggle"><span>OpenStreetMap context</span><input type="checkbox" checked={osmVisible} onChange={e=>setOsmVisible(e.target.checked)}/></label>
     </section>}
-    <Canvas key={cameraReset} camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
+    <Canvas key={cameraReset} camera={{ position: [82, 92, 82], fov: 42 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
       <SceneCamera scene={scene} focusAsset={scene==="bim"?selectedBimAsset:null} controlsRef={controlsRef} />
       {brainState && <Html position={[0,7.2,0]} center distanceFactor={34}><div className="scene-label">CITY BRAIN · REV {brainState.revision} · {brainState.state.active_scenario?.replace(/_/g," ").toUpperCase()}</div></Html>}
       {brainState && <>
@@ -1143,12 +1181,13 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
 
 
       <color attach="background" args={[nightMode ? "#07111e" : "#101a22"]} />
-      <fog attach="fog" args={[nightMode ? "#07111e" : "#101a22", 62, 112]} />
+      <fog attach="fog" args={[nightMode ? "#07111e" : "#101a22", 105, 235]} />
       <ambientLight intensity={nightMode ? 0.28 : 0.85} />
       <hemisphereLight args={nightMode ? ["#263c62", "#101b22", .62] : ["#d5e7ed", "#24352f", 1.1]} />
       <directionalLight position={[18, 28, 12]} intensity={nightMode ? .42 : 2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
+      <MetropolitanDistrictNetwork districts={districts} />
       {expansionLayers.length > 0 && <ExpansionInfrastructure layers={Array.from(new Set([...expansionLayers,...extraLayerState]))} brainState={brainState} />}
       {showRoads && <RoadNetwork onSelectRoad={road=>{setSelectedBimAsset(null);setAsset(null);setToolsOpen(false);setGisOpen(false);setSelectedRoad(road);}} />}\n      <HospitalNode />
       <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
@@ -1169,8 +1208,8 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
       {nightMode && <Stars radius={75} depth={35} count={900} factor={3} saturation={0} fade speed={.25} />}
-      <ContactShadows position={[0, -0.08, 0]} opacity={nightMode ? .2 : .32} scale={55} blur={2.5} far={15} />
-      <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
+      <ContactShadows position={[8, -0.08, -8]} opacity={nightMode ? .2 : .32} scale={145} blur={2.5} far={35} />
+      <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={190} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
     {!controlsHidden && !toolsOpen && !gisOpen && <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />}
     {!controlsHidden && selectedRoad && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">ROAD NETWORK / {selectedRoad.direction.toUpperCase()}</span><h3>{selectedRoad.name}</h3><p>SPATIAL ASSET · SELECTED ROAD SEGMENT</p></div><button aria-label="Close road details" onClick={()=>setSelectedRoad(null)}>×</button></div><div className="asset-detail-status"><i /> TRAFFIC SIMULATION</div><p className="asset-detail-description">Traffic values are generated by the local digital-twin simulation and are not live vehicle telemetry.</p><div className="asset-detail-metrics"><div><span>Traffic load</span><b>{Math.round(trafficDensity*100)}%</b></div><div><span>Signal mode</span><b>{trafficMode.toUpperCase()}</b></div><div><span>Fleet</span><b>{Math.round(18+trafficDensity*22)} vehicles</b></div></div></div>}

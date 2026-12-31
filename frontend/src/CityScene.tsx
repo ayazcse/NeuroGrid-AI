@@ -147,7 +147,7 @@ function MetropolitanDistrictNetwork({districts,showRoads,showGreen}:{districts:
   </group>;
 }
 
-type CityRoadGraphtype CityRoadGraph = { nodes: Map<string,[number,number]>; edges: Map<string,string[]> };
+type CityRoadGraph = { nodes: Map<string,[number,number]>; edges: Map<string,string[]> };
 function districtAccessOffset(d:District):[number,number] {
   const angle=Math.atan2(d.z,d.x);
   return Math.abs(Math.cos(angle))>=Math.abs(Math.sin(angle))
@@ -207,7 +207,7 @@ function districtLocalLoop(graph:CityRoadGraph,district:District):[number,number
   return ids.map(id=>graph.nodes.get(id)!).filter(Boolean);
 }
 
-function MetropolitanTrafficfunction MetropolitanTraffic({districts,density}:{districts:District[];density:number}) {
+function MetropolitanTraffic({districts,density}:{districts:District[];density:number}) {
   const graph=useMemo(()=>buildCityRoadGraph(districts),[districts]);
   const routes=useMemo(()=>districts.map(d=>{
     const inbound=shortestCityRoadPath(graph,"ENTRY","access:"+d.id);
@@ -343,7 +343,7 @@ function CitywideMetroTransit({districts}:{districts:District[]}) {
   </group>;
 }
 
-function MetropolitanAmenitiesfunction MetropolitanAmenities() {
+function MetropolitanAmenities() {
   const lakes=[{id:"west-lake",x:-72,z:30,rx:12,rz:8,label:"WEST LAKE"},{id:"green-pond",x:22,z:-82,rx:8,rz:6,label:"GREEN DISTRICT LAKE"},{id:"east-pond",x:78,z:34,rx:7,rz:5,label:"EAST RETENTION POND"}];
   return <group>
     {lakes.map(lake=><group key={lake.id} position={[lake.x,.08,lake.z]}>

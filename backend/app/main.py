@@ -558,10 +558,10 @@ def analytics_insights(points: int = 48):
             "outlier_count_mad": int(np.sum(robust_z > 3.5)),
             "high_load_samples": int(np.sum(values >= 75)),
         }
-    matrix = np.corrcoef(np.column_stack(list(metric_rows.values())), rowvar=False)
+    matrix = np.corrcoef(np.column_stack(list(metric_rows.values())), rowvar=False) if len(rows) > 1 else np.zeros((3, 3))
     metric_names = list(metric_rows.keys())
     correlations = {
-        name: {other: round(float(matrix[i, j]), 3) for j, other in enumerate(metric_names)}
+        name: {other: round(float(matrix[i, j]), 3) if np.isfinite(matrix[i, j]) else 0.0 for j, other in enumerate(metric_names)}
         for i, name in enumerate(metric_names)
     }
     peak_index = int(np.argmax(metric_rows["traffic_index"]))

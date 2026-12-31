@@ -108,7 +108,7 @@ class TwinExpansionEngine:
             self.state["active_scenario"]=scenario
             self.state["updated_at"]=now()
             deltas={key:round(m[key]-before[key],1) for key in m}
-            outcome={"id":str(uuid.uuid4()),"scenario":scenario,"label":base["label"],"intensity":intensity,"horizon_years":horizon_years,"timestamp":self.state["updated_at"],"affected_systems":affected,"agents_coordinated":min(20,max(5,len(affected)+5)),"before":before,"after":copy.deepcopy(m),"deltas":deltas,"data_mode":"synthetic_simulation","explanation":"Deterministic what-if model; coefficients are illustrative and not calibrated against municipal sensor history."}
+            outcome={"id":str(uuid.uuid4()),"scenario":scenario,"label":base["label"],"intensity":intensity,"horizon_years":horizon_years,"timestamp":self.state["updated_at"],"affected_systems":affected,"agents_coordinated":20,"before":before,"after":copy.deepcopy(m),"deltas":deltas,"data_mode":"synthetic_simulation","explanation":"Deterministic what-if model; coefficients are illustrative and not calibrated against municipal sensor history."}
             self.state["last_outcome"]=outcome
             self.state["scenario_history"].append(outcome)
             self.state["timeline"].append({"revision":self.state["revision"],"timestamp":self.state["updated_at"],"scenario":scenario,"metrics":copy.deepcopy(m)})

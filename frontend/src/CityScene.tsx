@@ -1016,6 +1016,12 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
       <SceneCamera scene={scene} />
       {brainState && <Html position={[0,7.2,0]} center distanceFactor={34}><div className="scene-label">CITY BRAIN · REV {brainState.revision} · {brainState.state.active_scenario?.replace(/_/g," ").toUpperCase()}</div></Html>}
+      {brainState && <>
+        <Html position={[28,5.2,-16]} center distanceFactor={19}><div className="scene-label">ENERGY · {Math.round(brainState.state.energy_index)}% LOAD</div></Html>
+        <Html position={[10,2.1,10]} center distanceFactor={18}><div className="scene-label">WATER · {Math.round(brainState.state.water_pressure)}% PRESSURE</div></Html>
+        <Html position={[-20,4,20]} center distanceFactor={19}><div className="scene-label">NETWORK · {Math.round(brainState.state.network_health)}% HEALTH</div></Html>
+      </>}
+
 
       <color attach="background" args={[nightMode ? "#07111e" : "#101a22"]} />
       <fog attach="fog" args={[nightMode ? "#07111e" : "#101a22", 62, 112]} />

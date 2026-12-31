@@ -935,10 +935,15 @@ type CitySceneProps = {
 
 function ExpansionInfrastructure({layers}:{layers:string[]}) {
   const drone = useRef<THREE.Group>(null);
+  const satellite = useRef<THREE.Group>(null);
   useFrame(({clock}) => {
     if (drone.current) {
       drone.current.position.set(17 + Math.sin(clock.elapsedTime*.3)*5, 7 + Math.sin(clock.elapsedTime)*.35, -12 + Math.cos(clock.elapsedTime*.3)*4);
       drone.current.rotation.y = clock.elapsedTime*.3;
+    }
+    if (satellite.current) {
+      satellite.current.position.set(Math.cos(clock.elapsedTime*.12)*24, 13 + Math.sin(clock.elapsedTime*.12)*2, Math.sin(clock.elapsedTime*.12)*24);
+      satellite.current.rotation.y = -clock.elapsedTime*.12;
     }
   });
   return <group>
@@ -961,6 +966,7 @@ function ExpansionInfrastructure({layers}:{layers:string[]}) {
       <Html position={[15,2,18]} center distanceFactor={24}><div className="scene-label">BUS · PARKING · EV CHARGING</div></Html>
     </group>}
     {layers.includes("aerial") && <group ref={drone}><mesh><boxGeometry args={[.9,.2,.55]}/><meshStandardMaterial color="#e9f5f7" metalness={.4}/></mesh>{[-.55,.55].flatMap(x=>[-.32,.32].map(z=><mesh key={x+":"+z} position={[x,.02,z]}><cylinderGeometry args={[.045,.045,.06,8]}/><meshStandardMaterial color="#4bd6e9" emissive="#1d9eaf"/></mesh>))}</group>}
+    {layers.includes("aerial") && <group ref={satellite}><mesh><boxGeometry args={[1.1,.35,.7]}/><meshStandardMaterial color="#d6e1e8" metalness={.55}/></mesh><mesh position={[-1.05,0,0]}><boxGeometry args={[1,.08,.65]}/><meshStandardMaterial color="#287a9a" metalness={.5}/></mesh><mesh position={[1.05,0,0]}><boxGeometry args={[1,.08,.65]}/><meshStandardMaterial color="#287a9a" metalness={.5}/></mesh></group>}
     {layers.includes("disaster") && <mesh position={[-16,.035,12]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[5,32]}/><meshBasicMaterial color="#e15c55" transparent opacity={.19}/></mesh>}
   </group>;
 }

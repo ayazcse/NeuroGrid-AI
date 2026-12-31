@@ -204,12 +204,13 @@ function shortestCityRoadPath(graph:CityRoadGraph,start:string,end:string):[numb
     let current:string|undefined,best=Infinity;
     open.forEach(id=>{const value=distances.get(id)??Infinity;if(value<best){best=value;current=id;}});
     if(!current||best===Infinity)break;
-    open.delete(current);if(current===end)break;visited.add(current);
-    const here=graph.nodes.get(current)!;
-    (graph.edges.get(current)||[]).forEach(next=>{
+    const currentId=current;
+    open.delete(currentId);if(currentId===end)break;visited.add(currentId);
+    const here=graph.nodes.get(currentId)!;
+    (graph.edges.get(currentId)||[]).forEach(next=>{
       if(visited.has(next))return;
       const there=graph.nodes.get(next)!,cost=Math.hypot(there[0]-here[0],there[1]-here[1]),candidate=best+cost;
-      if(candidate<(distances.get(next)??Infinity)){distances.set(next,candidate);previous.set(next,current);}
+      if(candidate<(distances.get(next)??Infinity)){distances.set(next,candidate);previous.set(next,currentId);}
     });
   }
   if(!distances.has(end))return [];

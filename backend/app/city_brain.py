@@ -11,6 +11,8 @@ from typing import Any
 import re
 import uuid
 
+from app.storage import load_city_brain_snapshot, save_city_brain_snapshot, storage_enabled
+
 AGENT_DEFINITIONS = [
     ("traffic", "Traffic Management Agent", "Detect congestion and coordinate signal plans", ["traffic_index"], ["signal_plan", "traffic_reroute"]),
     ("vehicle", "Vehicle Coordination Agent", "Coordinate simulated vehicle lanes and routes", ["traffic_plan", "road_status"], ["vehicle_routes", "lane_advisory"]),
@@ -80,7 +82,25 @@ class CityBrain:
         self._events: list[dict[str, Any]] = []
         self._messages: list[dict[str, Any]] = []
         self._executed: set[str] = set()
-        self._record("system", "City Brain initialised", "All 20 specialist agents registered; simulation mode only.", "success")
+        self._persistence_status = "memory_only"
+        try:
+            if storage_enabled():
+                persisted = load_city_brain_snapshot()
+                self._persistence_status = "postgresql"
+                if persisted:
+                    self._state = persisted.get("state", self._state)
+                    restored_agents = persisted.get("agents", [])
+                    if len(restored_agents) == 20:
+                        self._agents = {agent["id"]: agent for agent in restored_agents}
+                    self._events = persisted.get("events", [])[:120]
+                    self._messages = persisted.get("messages", [])[:120]
+                else:
+                    self._record("system", "City Brain initialised", "All 20 specialist agents registered; PostgreSQL persistence enabled; simulation mode only.", "success")
+            else:
+                self._record("system", "City Brain initialised", "All 20 specialist agents registered; memory-only simulation mode.", "success")
+        except Exception:
+            self._persistence_status = "memory_only_storage_error"
+            self._record("system", "City Brain initialised", "PostgreSQL unavailable; using volatile in-memory simulation state.", "warning")
 
     def _record(self, source: str, title: str, detail: str, severity: str = "info", target: str | None = None) -> None:
         self._events.insert(0, {"id": str(uuid.uuid4()), "timestamp": _now(), "source": source, "target": target, "title": title, "detail": detail, "severity": severity, "data_mode": "synthetic_simulation"})
@@ -90,10 +110,18 @@ class CityBrain:
         self._messages.insert(0, {"id": str(uuid.uuid4()), "timestamp": _now(), "from": source, "to": target, "type": kind, "payload": payload})
         del self._messages[120:]
 
+    def _persist(self) -> None:
+        try:
+            if storage_enabled():
+                self._persistence_status = "postgresql"
+                save_city_brain_snapshot(self.snapshot())
+        except Exception:
+            self._persistence_status = "memory_only_storage_error"
+
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             agents = list(self._agents.values())
-            return {"platform": "NEUROGRID CITY BRAIN", "mode": "synthetic_simulation", "updated_at": self._state["updated_at"], "revision": self._state["revision"], "city_health_score": round(max(0, min(100, 100 - self._state["traffic_index"]*.18 - self._state["aqi"]*.12 - self._state["flood_risk"]*.16 + self._state["network_health"]*.18)), 1), "state": dict(self._state), "agents": agents, "agent_count": len(agents), "active_agents": sum(a["status"] in ("thinking", "executing") for a in agents), "events": self._events[:30], "messages": self._messages[:30], "scenarios": [{"id": k, "label": v["label"]} for k,v in SCENARIOS.items()]}
+            return {"platform": "NEUROGRID CITY BRAIN", "mode": "synthetic_simulation", "persistence": self._persistence_status, "updated_at": self._state["updated_at"], "revision": self._state["revision"], "city_health_score": round(max(0, min(100, 100 - self._state["traffic_index"]*.18 - self._state["aqi"]*.12 - self._state["flood_risk"]*.16 + self._state["network_health"]*.18)), 1), "state": dict(self._state), "agents": agents, "agent_count": len(agents), "active_agents": sum(a["status"] in ("thinking", "executing") for a in agents), "events": self._events[:30], "messages": self._messages[:30], "scenarios": [{"id": k, "label": v["label"]} for k,v in SCENARIOS.items()]}
 
     def _execute_agent(self, key: str, command_id: str, context: str) -> dict[str, Any]:
         agent = self._agents[key]
@@ -193,6 +221,7 @@ class CityBrain:
             self._state["revision"] += 1
             self._state["updated_at"] = _now()
             self._record("City Brain", "Orchestration completed", f"{len(results)} agents completed; shared state revision {self._state['revision']}.", "success")
+            self._persist()
             return {"command_id": command_id, "command": clean, "scenario": {"id": chosen, "label": SCENARIOS[chosen]["label"]}, "status": "completed", "data_mode": "synthetic_simulation", "agents_invoked": len(results), "results": results, "scene_effects": dict(self._state), "snapshot": self.snapshot()}
 
 brain = CityBrain()

@@ -113,3 +113,17 @@ All City Brain values and actions are explicitly marked `synthetic_simulation`. 
 - The worker shares the existing free Render web service; it is not a separate always-on worker. Render free-instance sleep/restart behaviour can pause processing temporarily, but queued jobs remain in Supabase and resume when the API wakes.
 - All agent actions remain deterministic synthetic simulation. The queue is durable orchestration, not real municipal control or independent LLM reasoning.
 
+
+
+## Next-generation unified digital twin expansion
+
+- The Twin Expansion workspace reuses the existing `CityScene` renderer; infrastructure overlays are layers on the same 3D city rather than a second disconnected city.
+- Spatial overlays include conceptual underground water/sewer/storm/power/fibre corridors and a service tunnel, plus substation/solar assets, EV/bus/parking infrastructure, a synthetic inspection drone and an orbital satellite, weather particles, hazard zones and future construction massing.
+- The existing BIM portfolio remains the city-building geometry. The expansion workspace adds an interactive floor/room explorer with illustrative HVAC, fire, occupancy and electrical operating values; these are not parsed IFC room objects.
+- `backend/app/twin_expansion.py` maintains shared expansion state inside the City Brain snapshot, so scenario metrics and revision history persist with the existing Supabase snapshot when available.
+- `POST /api/digital-twin/simulate` executes deterministic what-if models for peak traffic, monsoon flood, power failure, evacuation, underground leak and 2035 growth. It returns before/after metrics, deltas, affected subsystems and retained timeline frames.
+- Each expansion scenario invokes the all-20-agent `digital_twin_orchestration` scenario, and the scenario context is passed to the specialist agents. Agent coordination remains deterministic/rule-based, not independent LLM planning.
+- `GET /api/digital-twin/expansion` returns system readiness, model quantities, metrics, history and the latest outcome. `GET /api/digital-twin/replay/{revision}` retrieves a retained scenario frame.
+- Browser speech recognition maps supported voice intents to a scenario and submits it to the same simulation API. Microphone support depends on browser permission and Web Speech API availability.
+- All new infrastructure geometry and operating values are conceptual/synthetic. The 3D utility routes are not surveyed GIS alignments; the BIM floor/room explorer is not a native IFC parser; drone/satellite views are simulated, not imagery feeds; transit, EV, electricity, disaster and population models do not connect to real operators.
+- Live municipal integration still requires authoritative GIS/BIM datasets, utility as-builts, building management systems, grid and transit APIs, camera/satellite feeds, and approved emergency interfaces. The app must not label synthetic outputs as live observations.

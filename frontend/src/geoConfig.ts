@@ -5,5 +5,6 @@ export const CITY_CENTER = {
   lon: Number(import.meta.env.VITE_CITY_LON || 77.5175)
 };
 
-export const GEO_SCALE = 0.018;
+// 850 m GIS radius maps to ~24 scene units (48-unit city footprint).
+export const GEO_SCALE = 0.028;
 export const MAP_RADIUS_METERS = 850;

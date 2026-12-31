@@ -171,27 +171,70 @@ function MetropolitanDistrictNetwork({districts,showRoads,showGreen}:{districts:
   </group>;
 }
 
+type CityRoadGraph = { nodes: Map<string,[number,number]>; edges: Map<string,string[]> };
+function buildCityRoadGraph(districts:District[]):CityRoadGraph {
+  const nodes=new Map<string,[number,number]>(),edges=new Map<string,string[]>();
+  const add=(id:string,p:[number,number])=>{nodes.set(id,p);if(!edges.has(id))edges.set(id,[]);};
+  const link=(a:string,b:string)=>{if(!nodes.has(a)||!nodes.has(b))return;edges.get(a)!.push(b);edges.get(b)!.push(a);};
+  const radius=100,count=32,ring=(i:number):[number,number]=>[Math.cos(i/count*Math.PI*2)*radius,Math.sin(i/count*Math.PI*2)*radius];
+  for(let i=0;i<count;i++){add("ring:"+i,ring(i));link("ring:"+i,"ring:"+((i+1)%count));}
+  add("ENTRY",[ring(0)[0]*1.42,ring(0)[1]*1.42]);add("EXIT",[ring(16)[0]*1.42,ring(16)[1]*1.42]);
+  link("ENTRY","ring:0");link("EXIT","ring:16");
+  districts.forEach(d=>{
+    const angle=Math.atan2(d.z,d.x),target=((Math.round(angle/(Math.PI*2)*count)%count)+count)%count;
+    const anchor=ring(target),elbow=[d.x,anchor[1]] as [number,number],center="district:"+d.id,elbowId="elbow:"+d.id;
+    add(center,[d.x,d.z]);add(elbowId,elbow);link("ring:"+target,elbowId);link(elbowId,center);
+    const offsets=[-14,0,14];
+    offsets.forEach((ox,ix)=>offsets.forEach((oz,iz)=>{
+      const id=ix===1&&iz===1?center:"local:"+d.id+":"+ix+":"+iz;
+      add(id,[d.x+ox,d.z+oz]);
+    }));
+    offsets.forEach((_,ix)=>offsets.forEach((__,iz)=>{
+      const id=ix===1&&iz===1?center:"local:"+d.id+":"+ix+":"+iz;
+      if(ix<2){const next=ix+1===1&&iz===1?center:"local:"+d.id+":"+(ix+1)+":"+iz;link(id,next);}
+      if(iz<2){const next=ix===1&&iz+1===1?center:"local:"+d.id+":"+ix+":"+(iz+1);link(id,next);}
+    }));
+  });
+  return {nodes,edges};
+}
+function shortestCityRoadPath(graph:CityRoadGraph,start:string,end:string):[number,number][] {
+  if(!graph.nodes.has(start)||!graph.nodes.has(end))return [];
+  const distances=new Map<string,number>([[start,0]]),previous=new Map<string,string>(),open=new Set(graph.nodes.keys()),visited=new Set<string>();
+  while(open.size){
+    let current:string|undefined,best=Infinity;
+    open.forEach(id=>{const value=distances.get(id)??Infinity;if(value<best){best=value;current=id;}});
+    if(!current||best===Infinity)break;
+    open.delete(current);if(current===end)break;visited.add(current);
+    const here=graph.nodes.get(current)!;
+    (graph.edges.get(current)||[]).forEach(next=>{
+      if(visited.has(next))return;
+      const there=graph.nodes.get(next)!,cost=Math.hypot(there[0]-here[0],there[1]-here[1]),candidate=best+cost;
+      if(candidate<(distances.get(next)??Infinity)){distances.set(next,candidate);previous.set(next,current);}
+    });
+  }
+  if(!distances.has(end))return [];
+  const ids=[end];let cursor=end;
+  while(cursor!==start){const parent=previous.get(cursor);if(!parent)return [];ids.unshift(parent);cursor=parent;}
+  return ids.map(id=>graph.nodes.get(id)!);
+}
+function districtLocalLoop(graph:CityRoadGraph,district:District):[number,number][] {
+  const ids=["district:"+district.id,"local:"+district.id+":2:1","local:"+district.id+":2:2","local:"+district.id+":1:2","district:"+district.id];
+  return ids.map(id=>graph.nodes.get(id)!).filter(Boolean);
+}
+
 function MetropolitanTraffic({districts,density}:{districts:District[];density:number}) {
-  const radius=100,nodeCount=32;
-  const ringPoint=(index:number):[number,number]=>[Math.cos(index/nodeCount*Math.PI*2)*radius,Math.sin(index/nodeCount*Math.PI*2)*radius];
-  const routes=useMemo(()=>districts.map((district,index)=>{
-    const angle=Math.atan2(district.z,district.x);
-    const target=((Math.round(angle/(Math.PI*2)*nodeCount)%nodeCount)+nodeCount)%nodeCount;
-    const entryGate=0,exitGate=16;
-    const points:[number,number][]=[[ringPoint(entryGate)[0]*1.42,ringPoint(entryGate)[1]*1.42],ringPoint(entryGate)];
-    let cursor=entryGate;
-    while(cursor!==target){cursor=(cursor+1)%nodeCount;points.push(ringPoint(cursor));}
-    const anchor=ringPoint(target),elbow:[number,number]=[district.x,anchor[1]];
-    points.push(elbow,[district.x,district.z],[district.x+14,district.z],[district.x+14,district.z+14],[district.x-14,district.z+14],[district.x-14,district.z],[district.x,district.z],elbow,anchor);
-    cursor=target;
-    while(cursor!==exitGate){cursor=(cursor+1)%nodeCount;points.push(ringPoint(cursor));}
-    const exit=ringPoint(exitGate);points.push([exit[0]*1.42,exit[1]*1.42]);
-    const clean=points.filter((p,i)=>i===0||Math.hypot(p[0]-points[i-1][0],p[1]-points[i-1][1])>.1);
-    const lengths=clean.slice(1).map((p,i)=>Math.hypot(p[0]-clean[i][0],p[1]-clean[i][1]));
+  const graph=useMemo(()=>buildCityRoadGraph(districts),[districts]);
+  const routes=useMemo(()=>districts.map(d=>{
+    const inbound=shortestCityRoadPath(graph,"ENTRY","district:"+d.id);
+    const local=districtLocalLoop(graph,d).slice(1);
+    const outbound=shortestCityRoadPath(graph,"district:"+d.id,"EXIT").slice(1);
+    const points=[...inbound,...local,...outbound].filter((p,i,all)=>i===0||Math.hypot(p[0]-all[i-1][0],p[1]-all[i-1][1])>.1);
+    const lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+    const angle=Math.atan2(d.z,d.x),target=((Math.round(angle/(Math.PI*2)*32)%32)+32)%32,anchor:[number,number]=[Math.cos(target/32*Math.PI*2)*100,Math.sin(target/32*Math.PI*2)*100];
     const stopPoints:number[]=[];let travelled=0;
-    clean.forEach((p,i)=>{if(i>0)travelled+=lengths[i-1];if(Math.hypot(p[0]-anchor[0],p[1]-anchor[1])<.05)stopPoints.push(Math.max(0,travelled-3));});
-    return {district,anchor,points:clean,lengths,total:lengths.reduce((a,b)=>a+b,0),stopPoints,valid:clean.length>=4&&lengths.every(length=>length>.1)};
-  }),[districts]);
+    points.forEach((p,i)=>{if(i>0)travelled+=lengths[i-1];if(Math.hypot(p[0]-anchor[0],p[1]-anchor[1])<.05)stopPoints.push(Math.max(0,travelled-3));});
+    return {district:d,anchor,points,lengths,total:lengths.reduce((sum,value)=>sum+value,0),stopPoints,valid:points.length>4&&lengths.every(length=>length>.1)};
+  }),[districts,graph]);
   const cars=useRef<(THREE.Group|null)[]>([]);
   const signals=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
   useFrame((state,delta)=>{
@@ -226,21 +269,23 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
         <mesh position={[.06,.2,0]}><boxGeometry args={[.48,.18,.43]}/><meshPhysicalMaterial color="#a8d9e2" roughness={.2}/></mesh>
       </group>)}
     </group>)}
-    <Html position={[0,5,0]} center distanceFactor={70}><div className="scene-label">ONE MAIN ENTRY → CITY ROAD GRAPH → ONE EXIT · {routes.filter(r=>r.valid).length}/{districts.length} DISTRICT ROUTES</div></Html>
+    <Html position={[0,5,0]} center distanceFactor={70}><div className="scene-label">SHARED ROAD GRAPH · ENTRY → 10 DISTRICTS → EXIT · {routes.filter(r=>r.valid).length}/{districts.length} ROUTES VALID</div></Html>
   </group>;
 }
-
 function CityBusFleet({districts,density}:{districts:District[];density:number}) {
+  const graph=useMemo(()=>buildCityRoadGraph(districts),[districts]);
+  const routes=useMemo(()=>districts.map(d=>{
+    const points=districtLocalLoop(graph,d),lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+    return {points,lengths,total:lengths.reduce((sum,value)=>sum+value,0)};
+  }),[districts,graph]);
   const buses=useRef<(THREE.Group|null)[]>([]);
-  useFrame(({clock})=>{
-    districts.forEach((d,i)=>{
-      const bus=buses.current[i];if(!bus)return;
-      const path:[[number,number],[number,number],[number,number],[number,number],[number,number]]=[[d.x-14,d.z-14],[d.x+14,d.z-14],[d.x+14,d.z+14],[d.x-14,d.z+14],[d.x-14,d.z-14]];
-      const perimeter=112,dist=(clock.elapsedTime*(2.5+1.8*(1-density*.45))+i*13)%perimeter;
-      const segment=Math.min(3,Math.floor(dist/28)),t=(dist-segment*28)/28,a=path[segment],b=path[segment+1];
-      const dx=b[0]-a[0],dz=b[1]-a[1];bus.position.set(a[0]+dx*t,.78,a[1]+dz*t);bus.rotation.y=-Math.atan2(dz,dx);
-    });
-  });
+  useFrame(({clock})=>routes.forEach((route,i)=>{
+    const bus=buses.current[i];if(!bus||!route.total)return;
+    let remaining=(clock.elapsedTime*(2.5+1.8*(1-density*.45))+i*13)%route.total,segment=0;
+    while(segment<route.lengths.length-1&&remaining>route.lengths[segment]){remaining-=route.lengths[segment];segment++;}
+    const a=route.points[segment],b=route.points[segment+1],length=route.lengths[segment]||1,t=remaining/length,dx=b[0]-a[0],dz=b[1]-a[1];
+    bus.position.set(a[0]+dx*t,.78,a[1]+dz*t);bus.rotation.y=-Math.atan2(dz,dx);
+  }));
   return <group>{districts.map((d,i)=><group key={d.id} ref={el=>{buses.current[i]=el;}}>
     <mesh castShadow><boxGeometry args={[2.5,.78,1.05]}/><meshStandardMaterial color={i%2?"#e3b44f":"#249ab7"} metalness={.18} roughness={.4}/></mesh>
     <mesh position={[.1,.18,.54]}><boxGeometry args={[1.7,.38,.025]}/><meshPhysicalMaterial color="#b7dfe5" roughness={.2}/></mesh>
@@ -248,7 +293,6 @@ function CityBusFleet({districts,density}:{districts:District[];density:number})
     <mesh position={[0,.43,0]}><boxGeometry args={[2.2,.05,.9]}/><meshStandardMaterial color="#f0d28b"/></mesh>
   </group>)}</group>;
 }
-
 function CityJunctionSignals({districts}:{districts:District[]}) {
   const lamps=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
   useFrame(({clock})=>districts.forEach((_,i)=>{const lamp=lamps.current[i];if(lamp)lamp.color.set((clock.elapsedTime+i*1.7)%12<7?"#35d49b":"#f0444b");}));

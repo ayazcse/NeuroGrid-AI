@@ -107,6 +107,7 @@ class CityBrain:
         self._events: list[dict[str, Any]] = []
         self._messages: list[dict[str, Any]] = []
         self._executed: set[str] = set()
+        self._executed_order: list[str] = []
         self._persistence_status = "memory_only"
         try:
             if storage_enabled():
@@ -119,6 +120,8 @@ class CityBrain:
                         self._agents = {agent["id"]: agent for agent in restored_agents}
                     self._events = persisted.get("events", [])[:120]
                     self._messages = persisted.get("messages", [])[:120]
+                    self._executed_order = persisted.get("executed_commands", [])[-1000:]
+                    self._executed = set(self._executed_order)
                 else:
                     self._record("system", "City Brain initialised", "All 20 specialist agents registered; PostgreSQL persistence enabled; simulation mode only.", "success")
             else:
@@ -146,7 +149,26 @@ class CityBrain:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             agents = list(self._agents.values())
-            return {"platform": "NEUROGRID CITY BRAIN", "mode": "synthetic_simulation", "persistence": self._persistence_status, "updated_at": self._state["updated_at"], "revision": self._state["revision"], "city_health_score": round(max(0, min(100, 100 - self._state["traffic_index"]*.18 - self._state["aqi"]*.12 - self._state["flood_risk"]*.16 + self._state["network_health"]*.18)), 1), "state": dict(self._state), "agents": agents, "agent_count": len(agents), "active_agents": sum(a["status"] in ("thinking", "executing") for a in agents), "events": self._events[:30], "messages": self._messages[:30], "scenarios": [{"id": k, "label": v["label"]} for k,v in SCENARIOS.items()]}
+            return {"platform": "NEUROGRID CITY BRAIN", "mode": "synthetic_simulation", "persistence": self._persistence_status, "updated_at": self._state["updated_at"], "revision": self._state["revision"], "city_health_score": round(max(0, min(100, 100 - self._state["traffic_index"]*.18 - self._state["aqi"]*.12 - self._state["flood_risk"]*.16 + self._state["network_health"]*.18)), 1), "state": dict(self._state), "agents": agents, "agent_count": len(agents), "active_agents": sum(a["status"] in ("thinking", "executing") for a in agents), "events": self._events[:30], "messages": self._messages[:30], "executed_commands": self._executed_order[-1000:], "scenarios": [{"id": k, "label": v["label"]} for k,v in SCENARIOS.items()]}
+
+    def refresh_from_storage(self) -> bool:
+        """Refresh this process from the latest durable snapshot before worker execution."""
+        if not storage_enabled():
+            return False
+        persisted = load_city_brain_snapshot()
+        if not persisted:
+            return False
+        with self._lock:
+            self._state = persisted.get("state", self._state)
+            restored_agents = persisted.get("agents", [])
+            if len(restored_agents) == 20:
+                self._agents = {agent["id"]: agent for agent in restored_agents}
+            self._events = persisted.get("events", [])[:120]
+            self._messages = persisted.get("messages", [])[:120]
+            self._executed_order = persisted.get("executed_commands", [])[-1000:]
+            self._executed = set(self._executed_order)
+            self._persistence_status = "postgresql"
+        return True
 
     def _execute_agent(self, key: str, command_id: str, context: str) -> dict[str, Any]:
         started = perf_counter()
@@ -232,6 +254,10 @@ class CityBrain:
             if command_id in self._executed:
                 return {"duplicate": True, "command_id": command_id, "message": "Duplicate request ignored; no actions repeated.", "snapshot": self.snapshot()}
             self._executed.add(command_id)
+            self._executed_order.append(command_id)
+            if len(self._executed_order) > 1000:
+                expired = self._executed_order.pop(0)
+                self._executed.discard(expired)
             lowered = clean.lower()
             chosen = scenario or ("full_optimisation" if any(x in lowered for x in ("complete autonomous", "full autonomous", "all agents")) else "peak_traffic" if "traffic" in lowered else "heavy_rain" if "rain" in lowered else "power_shortage" if any(x in lowered for x in ("electric", "power", "consumption")) else "emergency" if any(x in lowered for x in ("emergency", "dispatch", "accident")) else "pollution" if any(x in lowered for x in ("pollution", "aqi", "air quality")) else "infrastructure_health" if "infrastructure" in lowered else "normal")
             agent_ids = SCENARIOS[chosen]["agents"]

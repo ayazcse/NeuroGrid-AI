@@ -143,7 +143,7 @@ function MetropolitanDistrictNetwork({districts,showRoads,showGreen}:{districts:
         {roadSegment([d.x+14,d.z-22],[d.x+14,d.z+22],2.8,d.id+"-local-grid-e")}
         {d.id==="health"&&<>{roadSegment([d.x+8,d.z+14],[d.x+8,d.z+10],2.6,"health-hospital-access")}{roadSegment([d.x-8,d.z],[d.x-8,d.z-4],2.6,"health-diagnostics-access")}</>}
         {d.id==="industrial"&&roadSegment([d.x+14,d.z-7],[d.x+12.2,d.z-7],2.6,"industrial-service-access")}
-        {showRoads&&<mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
+        {showRoads&&<mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>}
         {showGreen&&d.id==="green"&&<group position={[d.x+8,.12,d.z+8]}>
           <mesh position={[0,.02,0]}><boxGeometry args={[11,.16,11]}/><meshStandardMaterial color="#397956" roughness={1}/></mesh>
           <mesh position={[0,.12,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[3.7,3.9,48]}/><meshStandardMaterial color="#c9b88f"/></mesh>

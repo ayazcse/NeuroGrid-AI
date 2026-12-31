@@ -154,13 +154,12 @@ class CityBrain:
 
     def _persist(self) -> None:
         try:
-            payload = self.snapshot()
             if remote_city_brain_enabled():
-                remote_city_brain_call("save_snapshot", snapshot=payload)
                 self._persistence_status = "supabase_postgresql"
+                remote_city_brain_call("save_snapshot", snapshot=self.snapshot())
             elif storage_enabled():
                 self._persistence_status = "postgresql"
-                save_city_brain_snapshot(payload)
+                save_city_brain_snapshot(self.snapshot())
         except Exception:
             self._persistence_status = "memory_only_storage_error"
 

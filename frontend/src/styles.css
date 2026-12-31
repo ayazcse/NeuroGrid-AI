@@ -501,3 +501,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .feed-status-row .feed-ready{color:#62d6aa}
 .feed-status-row .feed-pending{color:#e4b66c}
 @media(max-width:680px){.feed-status-list{grid-template-columns:1fr}.feed-status-row{grid-template-columns:minmax(0,1fr) auto}}
+
+/* Multi-scene digital twin navigation */
+.scene-switcher{display:flex;max-width:calc(100% - 24px);overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;padding-bottom:3px}
+.scene-switcher .twin-control{flex:none;white-space:nowrap}
+@media(max-width:600px){.scene-switcher{max-width:calc(100% - 16px);top:48px!important}.scene-switcher .twin-control{font-size:7px;padding:5px 7px}}

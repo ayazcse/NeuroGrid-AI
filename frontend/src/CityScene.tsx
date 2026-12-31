@@ -128,14 +128,18 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
       const angle=Math.atan2(d.z,d.x);
       const ringIndex=((Math.round(angle/(Math.PI*2)*ringNodes)%ringNodes)+ringNodes)%ringNodes;
       const anchor=ringPoint(ringIndex),elbow:[number,number]=[d.x,anchor[1]];
-      const offsets:[number,number][]=[[-8,-8],[8,-8],[-8,8],[8,8]];
+      const offsets:[number,number][]=[];
       const industrial=d.id==="industrial",green=d.id==="green",health=d.id==="health",education=d.id==="education",commercial=d.id==="south"||d.id==="central";
       const base=industrial?["#87949a","#697a80","#a18d75","#64777d"]:green?["#4f8065","#668e72","#8aa17a","#527c65"]:health?["#d8e1df","#a9c1c3","#e6e9df","#8ba6ad"]:education?["#b9b19a","#829ba0","#c4c4ae","#718b93"]:commercial?["#6c8793","#9a8c7c","#7d9ba1","#b5a58e"]:palette;
       return <group key={d.id}>
         {roadSegment(anchor,elbow,5.2,d.id+"-district-arterial-a")}
         {roadSegment(elbow,[d.x,d.z],5.2,d.id+"-district-arterial-b")}
-        {roadSegment([d.x-14,d.z],[d.x+14,d.z],3.2,d.id+"-local-ew")}
-        {roadSegment([d.x,d.z-14],[d.x,d.z+14],3.2,d.id+"-local-ns")}
+        {roadSegment([d.x-22,d.z],[d.x+22,d.z],3.2,d.id+"-local-ew")}
+        {roadSegment([d.x,d.z-22],[d.x,d.z+22],3.2,d.id+"-local-ns")}
+        {roadSegment([d.x-22,d.z-14],[d.x+22,d.z-14],2.8,d.id+"-local-grid-n")}
+        {roadSegment([d.x-22,d.z+14],[d.x+22,d.z+14],2.8,d.id+"-local-grid-s")}
+        {roadSegment([d.x-14,d.z-22],[d.x-14,d.z+22],2.8,d.id+"-local-grid-w")}
+        {roadSegment([d.x+14,d.z-22],[d.x+14,d.z+22],2.8,d.id+"-local-grid-e")}
         <mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
         {offsets.map(([ox,oz],i)=>{
           const h=industrial?5+(i%2)*2:green?4+(i%2)*2:health?8+(i%2)*5:education?6+(i%2)*4:commercial?12+(i%2)*7:7+(i%3)*3;
@@ -286,7 +290,7 @@ const BIM_ASSETS: BIMAsset[] = (() => {
     {id:"green",name:"Green Recreation",x:38,z:-68,category:"Recreation"}
   ];
   zones.forEach((zone,zoneIndex)=>{
-    [[-12,-12],[12,-12],[-12,12],[12,12]].forEach(([ox,oz],i)=>{
+    [[-8,-8],[8,-8],[-8,8],[8,8]].forEach(([ox,oz],i)=>{
       const industrial=zone.id==="industrial";
       const green=zone.id==="green";
       const h=industrial?5.5+(i%2)*1.5:green?4.5+(i%2):zone.id==="central"||zone.id==="east"?16+(i%3)*5:7.5+(i%3)*2.5;

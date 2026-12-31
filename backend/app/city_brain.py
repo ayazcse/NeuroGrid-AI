@@ -236,6 +236,10 @@ class CityBrain:
             chosen = scenario or ("full_optimisation" if any(x in lowered for x in ("complete autonomous", "full autonomous", "all agents")) else "peak_traffic" if "traffic" in lowered else "heavy_rain" if "rain" in lowered else "power_shortage" if any(x in lowered for x in ("electric", "power", "consumption")) else "emergency" if any(x in lowered for x in ("emergency", "dispatch", "accident")) else "pollution" if any(x in lowered for x in ("pollution", "aqi", "air quality")) else "infrastructure_health" if "infrastructure" in lowered else "normal")
             agent_ids = SCENARIOS[chosen]["agents"]
             self._state["active_scenario"] = chosen
+            self._state["emergency_corridor"] = chosen in ("emergency", "road_accident", "urban_flood")
+            self._state["vehicle_reroutes_active"] = chosen in ("peak_traffic", "heavy_rain", "urban_flood", "emergency", "road_accident")
+            if chosen == "normal":
+                self._state["lighting_mode"] = "day_adaptive"
             self._state["last_command"] = clean
             self._record("Chief AI City Brain Agent", "Command accepted", f"{clean} · scenario={chosen}", "info")
             results = []

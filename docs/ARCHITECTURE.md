@@ -101,3 +101,12 @@ The City Brain module registers 20 named specialist agents and a chief orchestra
 - Agent policies are deterministic and auditable. No external LLM is currently connected to the orchestration path. The current agent fleet is not authorised to control real traffic signals, vehicles, utilities, hospitals, or emergency dispatch.
 
 All City Brain values and actions are explicitly marked `synthetic_simulation`. Live weather remains a separate provider-backed feed. Real municipal deployment requires approved telemetry, asset ownership, authenticated integrations, access controls, and operational safety validation.
+
+
+### Durable City Brain command queue
+
+- `POST /api/city-brain/jobs` accepts a command and idempotency request ID and persists a queued job.
+- `GET /api/city-brain/jobs/{request_id}` returns queued/running/retry/completed/failed status and the stored result.
+- `python -m app.city_brain_worker` runs the PostgreSQL-backed worker. It claims jobs using `FOR UPDATE SKIP LOCKED`, applies a five-minute lease, retries failures up to three attempts with backoff, and drains the active job on SIGTERM.
+- Command IDs are included in the durable snapshot so duplicate execution can be rejected after process restart.
+- The queue is not active until a dedicated NEUROGRID PostgreSQL database is connected to the API and worker using `DATABASE_URL`, and the worker service is deployed. The current Render API has no `DATABASE_URL`; an unrelated database in the workspace is intentionally not reused. A separate Render database and worker may incur charges and need an explicit cost approval.

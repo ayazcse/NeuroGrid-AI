@@ -87,3 +87,17 @@ Before a pilot, provision the dedicated database, configure and rotate tenant ke
 
 ## Analyst query examples
 PostgreSQL CTE, percentile, ranking, rolling-window, lag and cross-metric correlation examples are documented in [../backend/sql/analytics_examples.sql](../backend/sql/analytics_examples.sql). These are query examples for customer-configured PostgreSQL, not queries run against a live customer database in the hosted demo.
+
+
+## NEUROGRID City Brain (multi-agent simulation)
+
+The City Brain module registers 20 named specialist agents and a chief orchestration agent. A deterministic event-driven simulation coordinator routes operator commands to scenario-specific agent sets, records structured agent-to-agent messages, applies safety-bounded state transitions, and returns the committed shared-state revision plus scene effects. Supported scenarios include normal operations, peak traffic, heavy rain, urban flood, power shortage, emergency response, road accident, pollution alert, night operations, infrastructure health assessment, and full optimisation.
+
+- `GET /api/city-brain`: current shared simulation state, 20 agents, activity history, messages, and persistence mode.
+- `POST /api/city-brain/command`: execute a bounded natural-language command or an explicit scenario; request IDs are idempotent within the running process.
+- `GET /api/city-brain/events`: recent agent events and communication messages.
+- The AI Control Room polls this state and submits operator commands. The 3D scene consumes the same state to adjust simulated traffic density, emergency corridor/route, night lighting, and environmental indicators.
+- When `DATABASE_URL` is configured, the latest City Brain snapshot is persisted in PostgreSQL (`city_brain_snapshots`). Without PostgreSQL the state is volatile, process-local memory; it is not a durable multi-instance city-state database.
+- Agent policies are deterministic and auditable. No external LLM is currently connected to the orchestration path. The current agent fleet is not authorised to control real traffic signals, vehicles, utilities, hospitals, or emergency dispatch.
+
+All City Brain values and actions are explicitly marked `synthetic_simulation`. Live weather remains a separate provider-backed feed. Real municipal deployment requires approved telemetry, asset ownership, authenticated integrations, access controls, and operational safety validation.

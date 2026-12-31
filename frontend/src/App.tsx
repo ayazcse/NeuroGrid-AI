@@ -205,7 +205,7 @@ export default function App() {
   const chartData = (telemetry.length ? telemetry.map(point => ({ time: new Date(point.timestamp).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }), traffic: point.traffic_index, energy: point.energy_index, pollution: point.pollution_index })) : trend).map(d => ({ ...d, traffic: Math.min(100, d.traffic + trafficBoost), energy: Math.min(100, d.energy + energyBoost) }));
 
   const [zone, setZone] = useState("All");
-  const [heatmap, setHeatmap] = useState(true);
+  const [heatmap, setHeatmap] = useState(false);
   const [layers, setLayers] = useState({ buildings: true, roads: true, green: true, flood: false, air: false, sensors: true });
   const zoneDistrict = zone === "All" ? district : districts.find(d => d.id === zone.toLowerCase()) || district;
   const alerts = [
@@ -234,18 +234,18 @@ export default function App() {
     <aside className={mobileNav ? "sidebar open" : "sidebar"}>
       <div className="brand"><div className="brand-mark"><Layers3 size={24}/></div><div><b>NEUROGRID AI</b><small>URBAN INTELLIGENCE</small></div></div>
       <nav className="nav-groups" aria-label="NEUROGRID workspaces">
-        <div className="nav-group"><div className="nav-caption">CITY EXPERIENCE</div>
+        <details className="nav-group" open={section==="City Digital Twin"||section==="Overview"}><summary className="nav-caption">CITY EXPERIENCE</summary>
           {[["City Digital Twin",Layers3],["Overview",Gauge]].map(([item,Icon]:any)=><button className={section===item?"nav-item active":"nav-item"} key={item} onClick={()=>{setSection(item);setMobileNav(false);}}><Icon size={17}/><span>{item}</span></button>)}
-        </div>
-        <div className="nav-group"><div className="nav-caption">AI INTELLIGENCE</div>
+        </details>
+        <details className="nav-group" open={["AI Control Room","Twin Expansion","AI Forecasts","Data Analytics"].includes(section)}><summary className="nav-caption">AI INTELLIGENCE</summary>
           {[["AI Control Room",BrainCircuit],["Twin Expansion",Layers3],["AI Forecasts",Activity],["Data Analytics",Activity]].map(([item,Icon]:any)=><button className={section===item?"nav-item active":"nav-item"} key={item} onClick={()=>{setSection(item);setMobileNav(false);}}><Icon size={17}/><span>{item}</span></button>)}
-        </div>
-        <div className="nav-group"><div className="nav-caption">CITY OPERATIONS</div>
+        </details>
+        <details className="nav-group" open={["Mobility","Environment","Energy & Water","Scenario Lab","Alerts"].includes(section)}><summary className="nav-caption">CITY OPERATIONS</summary>
           {[["Mobility",Car],["Environment",Leaf],["Energy & Water",Zap],["Scenario Lab",Cpu],["Alerts",Bell]].map(([item,Icon]:any)=><button className={section===item?"nav-item active":"nav-item"} key={item} onClick={()=>{setSection(item);setMobileNav(false);}}><Icon size={17}/><span>{item}</span>{item==="Alerts"&&<i className="nav-count">7</i>}</button>)}
-        </div>
-        <div className="nav-group"><div className="nav-caption">PLATFORM</div>
+        </details>
+        <details className="nav-group" open={section==="Settings"}><summary className="nav-caption">PLATFORM</summary>
           <button className={section==="Settings"?"nav-item active":"nav-item"} onClick={()=>{setSection("Settings");setMobileNav(false);}}><Settings2 size={17}/><span>Settings</span></button>
-        </div>
+        </details>
       </nav>
       <div className="sidebar-bottom"><div className="command-status"><span className="pulse-dot"/> Demo environment<small>API · {apiStatus === "online" ? "Connected" : apiStatus}</small></div><div className="profile"><div className="avatar">NG</div><div><b>City Operations</b><small>Administrator</small></div><Settings2 size={17}/></div></div>
     </aside>

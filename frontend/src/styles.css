@@ -666,3 +666,18 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .nav-group[open]>summary::after{content:"−"}
 .nav-group:not([open]){gap:0}
 .nav-group:not([open])>summary{padding-bottom:7px}
+
+.brain-agent-card{cursor:pointer;text-align:left;color:inherit;font:inherit;transition:border-color .15s,background .15s}
+.brain-agent-card:hover,.brain-agent-card.selected{border-color:#397b8d;background:#102d3b}
+.brain-agent-card:focus-visible{outline:2px solid #65c5d1;outline-offset:2px}
+.brain-agent-detail{margin-top:12px;border-color:#31596a;background:#0c202c}
+.brain-agent-detail h3{margin:6px 0 3px;font-size:17px}
+.brain-agent-detail p{margin:0;color:#91aab5;font-size:10px}
+.brain-agent-close{border:1px solid #315365;background:#102b39;color:#c5dbe2;border-radius:5px;padding:7px 10px;font-size:9px}
+.brain-agent-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.brain-agent-detail-grid>div{padding:10px;border:1px solid #203e4e;border-radius:6px;background:#0a1c28;min-width:0}
+.brain-agent-detail-grid span,.brain-agent-detail-grid b{display:block;overflow-wrap:anywhere}
+.brain-agent-detail-grid span{font-size:8px;color:#829eaa;margin-bottom:5px}
+.brain-agent-detail-grid b{font-size:11px;color:#e0f1f4}
+.brain-agent-activity{margin-top:12px!important;padding-top:10px;border-top:1px solid #1d3a49;font-size:10px!important;line-height:1.5}
+@media(max-width:620px){.brain-agent-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

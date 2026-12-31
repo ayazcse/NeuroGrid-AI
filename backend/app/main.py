@@ -988,6 +988,10 @@ def simulate_twin_expansion(payload: TwinSimulationRequest):
     """Run a measurable what-if scenario and coordinate relevant City Brain departments."""
     brain_scenarios = {key: "digital_twin_orchestration" for key in ("baseline", "peak_traffic", "monsoon_flood", "power_failure", "evacuation", "utility_leak", "future_2035")}
     try:
+        city_brain.refresh_from_storage()
+        persisted = city_brain.snapshot().get("state", {}).get("expansion_state")
+        if isinstance(persisted, dict):
+            twin_expansion.state = persisted
         city_brain.run(
             f"Coordinate cross-department digital twin simulation: {payload.scenario}",
             brain_scenarios.get(payload.scenario, "full_optimisation"),

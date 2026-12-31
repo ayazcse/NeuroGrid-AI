@@ -933,7 +933,7 @@ type CitySceneProps = {
   expansionLayers?: string[];
 };
 
-function ExpansionInfrastructure({layers}:{layers:string[]}) {
+function ExpansionInfrastructure({layers,brainState}:{layers:string[];brainState:any}) {
   const drone = useRef<THREE.Group>(null);
   const satellite = useRef<THREE.Group>(null);
   const rain = useRef<THREE.Group>(null);
@@ -1079,7 +1079,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <directionalLight position={[18, 28, 12]} intensity={nightMode ? .42 : 2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
-      {expansionLayers.length > 0 && <ExpansionInfrastructure layers={expansionLayers} />}
+      {expansionLayers.length > 0 && <ExpansionInfrastructure layers={expansionLayers} brainState={brainState} />}
       {showRoads && <RoadNetwork />}\n      <HospitalNode />
       <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}\n      {/* Central park is rendered in the dedicated park parcel, not over the central road junction. */}\n      {showRoads && <MetroTransit />}

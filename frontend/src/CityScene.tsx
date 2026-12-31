@@ -16,13 +16,16 @@ const SCENE_PRESETS: Record<TwinScene, { position: [number,number,number]; targe
   industrial: { position:[39,19,-28], target:[28,2,-16], label:"Industrial zone" },
   aviation: { position:[0,39,36], target:[0,0,0], label:"Aviation" }
 };
-function SceneCamera({ scene }: { scene: TwinScene }) {
+function SceneCamera({ scene, focusAsset, controlsRef }: { scene: TwinScene; focusAsset: BIMAsset | null; controlsRef: React.RefObject<any> }) {
   const { camera } = useThree();
   useEffect(() => {
     const preset = SCENE_PRESETS[scene];
-    camera.position.set(...preset.position);
-    camera.lookAt(...preset.target);
-  }, [camera, scene]);
+    const target: [number,number,number] = focusAsset ? [focusAsset.x,Math.max(1,focusAsset.h*.48),focusAsset.z] : preset.target;
+    const position: [number,number,number] = focusAsset ? [focusAsset.x+Math.max(10,focusAsset.w*2.2),focusAsset.h+Math.max(9,focusAsset.h*.8),focusAsset.z+Math.max(12,focusAsset.d*2.3)] : preset.position;
+    camera.position.set(...position);
+    camera.lookAt(...target);
+    if (controlsRef.current) { controlsRef.current.target.set(...target); controlsRef.current.update(); }
+  }, [camera, scene, focusAsset, controlsRef]);
   return null;
 }
 function IndustrialZone() {
@@ -188,7 +191,7 @@ function BIMPortfolio({ districts, selectedId, onSelect, onInspect, showAllLabel
     const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
     return {...asset, seed: index+401, district};
   }), [districts]);
-  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedId===asset.district.id} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
+  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedAssetId===asset.id || (!selectedAssetId && selectedId===asset.district.id)} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedAssetId===asset.id || (!selectedAssetId && selectedId===asset.district.id)} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
@@ -1067,9 +1070,10 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
   const [selectedBimAsset, setSelectedBimAsset] = useState<BIMAsset | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<any>(null);
   useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
   const toggleFullScreen = async () => { try { if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.(); else await document.exitFullscreen?.(); } catch { setFullScreen(false); } };
-  const chooseScene=(next:TwinScene)=>{setScene(next);if(next==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(next==="traffic")setTrafficVisible(true);};
+  const chooseScene=(next:TwinScene)=>{setScene(next);if(next!=="bim")setSelectedBimAsset(null);if(next==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(next==="traffic")setTrafficVisible(true);};
   const availableBuildings=BIM_ASSETS.filter(item=>item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0,7);
   const selectBuilding=(building:BIMAsset)=>{const nearest=districts.reduce((best,d)=>Math.hypot(d.x-building.x,d.z-building.z)<Math.hypot(best.x-building.x,best.z-building.z)?d:best,districts[0]);onSelect(nearest.id);setAsset(null);setSelectedBimAsset(building);setScene("bim");setSearchQuery(building.name);};
   const district=districts.find(item=>item.id===selectedId)||districts[0];
@@ -1104,7 +1108,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       <label className="city-tool-toggle"><span>OpenStreetMap context</span><input type="checkbox" checked={osmVisible} onChange={e=>setOsmVisible(e.target.checked)}/></label>
     </section>}
     <Canvas key={cameraReset} camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
-      <SceneCamera scene={scene} />
+      <SceneCamera scene={scene} focusAsset={scene==="bim"?selectedBimAsset:null} controlsRef={controlsRef} />
       {brainState && <Html position={[0,7.2,0]} center distanceFactor={34}><div className="scene-label">CITY BRAIN · REV {brainState.revision} · {brainState.state.active_scenario?.replace(/_/g," ").toUpperCase()}</div></Html>}
       {brainState && <>
         <Html position={[28,5.2,-16]} center distanceFactor={19}><div className="scene-label">ENERGY · {Math.round(brainState.state.energy_index)}% LOAD</div></Html>
@@ -1141,7 +1145,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
       {osmVisible && <OSMContext enabled={osmVisible} />}
       {nightMode && <Stars radius={75} depth={35} count={900} factor={3} saturation={0} fade speed={.25} />}
       <ContactShadows position={[0, -0.08, 0]} opacity={nightMode ? .2 : .32} scale={55} blur={2.5} far={15} />
-      <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
+      <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
     {!controlsHidden && <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />}
     {selectedBimAsset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">IFC4 BIM · {selectedBimAsset.category.toUpperCase()}</span><h3>{selectedBimAsset.name}</h3><p>MODEL ELEMENT · {selectedBimAsset.id.toUpperCase()}</p></div><button aria-label="Close BIM details" onClick={() => setSelectedBimAsset(null)}>×</button></div><div className="asset-detail-status"><i /> BIM MASSING MODEL</div><div className="asset-detail-metrics"><div><span>Height</span><b>{selectedBimAsset.h.toFixed(1)} m</b></div><div><span>Footprint</span><b>{(selectedBimAsset.w*selectedBimAsset.d).toFixed(1)} m²</b></div><div><span>Floors (est.)</span><b>{Math.max(1,Math.round(selectedBimAsset.h/3.2))}</b></div></div></div>}{asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}

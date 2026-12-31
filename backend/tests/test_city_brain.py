@@ -112,3 +112,14 @@ def test_expansion_engine_rejects_invalid_scenario_and_bounds():
         engine.simulate("baseline", intensity=2.5)
     with pytest.raises(ValueError):
         engine.simulate("future_2035", horizon_years=31)
+
+
+def test_expansion_power_failure_updates_grid_and_storage_metrics():
+    from app.twin_expansion import TwinExpansionEngine
+    engine = TwinExpansionEngine(CityBrain())
+    result = engine.simulate("power_failure", intensity=1.0)
+    snapshot = engine.snapshot()
+    assert snapshot["energy_model"]["outage_feeders"] == 3
+    assert snapshot["energy_model"]["battery_soc_pct"] < 72
+    assert result["deltas"]["utility_reliability_pct"] < 0
+    assert len(snapshot["maintenance_forecast"]) == 8

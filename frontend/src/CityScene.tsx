@@ -953,6 +953,8 @@ function ExpansionInfrastructure({layers,brainState}:{layers:string[];brainState
       <mesh position={[0,-.72,-8]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.16,.16,35,12]}/><meshStandardMaterial color="#278fc3" metalness={.5} roughness={.3}/></mesh>
       <mesh position={[0,-.92,-4]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.12,.12,29,12]}/><meshStandardMaterial color="#475d6b" metalness={.35}/></mesh>
       <mesh position={[0,-1.12,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.055,.055,33,10]}/><meshStandardMaterial color="#e2b55b" emissive="#8c5715" emissiveIntensity={.3}/></mesh>
+      <mesh position={[0,-1.32,2]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.035,.035,31,8]}/><meshStandardMaterial color="#5aa56c" emissive="#225b34" emissiveIntensity={.22}/></mesh>
+      <mesh position={[0,-.98,-1.5]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.105,.105,27,10]}/><meshStandardMaterial color="#376d91" metalness={.3}/></mesh>
       <mesh position={[0,-.8,5]}><boxGeometry args={[29,.12,.85]}/><meshStandardMaterial color="#1d3544" transparent opacity={.85}/></mesh>
       <Html position={[0,-.35,-9]} center distanceFactor={24}><div className="scene-label">WATER · SEWER · POWER · FIBRE · TUNNEL / CONCEPTUAL</div></Html>
     </group>}

@@ -103,10 +103,13 @@ The City Brain module registers 20 named specialist agents and a chief orchestra
 All City Brain values and actions are explicitly marked `synthetic_simulation`. Live weather remains a separate provider-backed feed. Real municipal deployment requires approved telemetry, asset ownership, authenticated integrations, access controls, and operational safety validation.
 
 
-### Durable City Brain command queue
+### Zero-cost durable City Brain command queue
 
-- `POST /api/city-brain/jobs` accepts a command and idempotency request ID and persists a queued job.
-- `GET /api/city-brain/jobs/{request_id}` returns queued/running/retry/completed/failed status and the stored result.
-- `python -m app.city_brain_worker` runs the PostgreSQL-backed worker. It claims jobs using `FOR UPDATE SKIP LOCKED`, applies a five-minute lease, retries failures up to three attempts with backoff, and drains the active job on SIGTERM.
-- Command IDs are included in the durable snapshot so duplicate execution can be rejected after process restart.
-- The queue is not active until a dedicated NEUROGRID PostgreSQL database is connected to the API and worker using `DATABASE_URL`, and the worker service is deployed. The current Render API has no `DATABASE_URL`; an unrelated database in the workspace is intentionally not reused. A separate Render database and worker may incur charges and need an explicit cost approval.
+- NEUROGRID uses the existing Supabase Free PostgreSQL project through a dedicated, authenticated Edge Function; it does not require a paid Render database or worker.
+- Queue, snapshot, and credential-hash tables use the `neurogrid_city_brain_*` prefix, have RLS enabled, and deny direct anon/authenticated table access. The Edge Function validates a server-held token before privileged operations.
+- `POST /api/city-brain/jobs` stores a command and idempotency request ID. `GET /api/city-brain/jobs/{request_id}` reads its durable status/result.
+- The API service runs a lightweight polling consumer in its existing process. Jobs are claimed with PostgreSQL `FOR UPDATE SKIP LOCKED`, a five-minute lease, and up to three attempts with backoff.
+- City Brain snapshots and the last 1,000 command IDs are persisted to Supabase. A restarted API process restores the snapshot before processing queued jobs.
+- The worker shares the existing free Render web service; it is not a separate always-on worker. Render free-instance sleep/restart behaviour can pause processing temporarily, but queued jobs remain in Supabase and resume when the API wakes.
+- All agent actions remain deterministic synthetic simulation. The queue is durable orchestration, not real municipal control or independent LLM reasoning.
+

@@ -144,7 +144,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
     routes.forEach((route,index)=>{
       const green=(state.clock.elapsedTime+index*1.7)%14<8.5;
       const signal=signalMats.current[index];
-      if(signal){signal.color.set(green?"#35d49b":"#f0444b");signal.emissive?.set(green?"#1a9d70":"#a3262d");}
+      if(signal) signal.color.set(green?"#35d49b":"#f0444b");
       [0,1].forEach(lane=>{
         const carIndex=index*2+lane,car=cars.current[carIndex];
         if(!car)return;
@@ -173,7 +173,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
         <group position={[sx,.08,sz]}>
           <mesh position={[0,1.25,0]}><cylinderGeometry args={[.055,.07,2.5,8]}/><meshStandardMaterial color="#354b55"/></mesh>
           <mesh position={[.18,2.2,0]}><boxGeometry args={[.42,.72,.28]}/><meshStandardMaterial color="#202f38"/></mesh>
-          <mesh position={[.18,2.2,.151]}><circleGeometry args={[.105,12]}/><meshBasicMaterial ref={el=>{signalMats.current[index]=el;}} color="#35d49b" />
+          <mesh position={[.18,2.2,.151]}><circleGeometry args={[.105,12]}/><meshBasicMaterial ref={el=>{signalMats.current[index]=el;}} color="#35d49b" /></mesh>
           <Html position={[0,3,0]} center distanceFactor={24}><div className="scene-label">JUNCTION · {route.district.id.toUpperCase()}</div></Html>
         </group>
         {[0,1].map(lane=><group key={lane} ref={el=>{cars.current[index*2+lane]=el;}} position={[sx,.23,sz]}>

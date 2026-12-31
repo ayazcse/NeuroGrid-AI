@@ -173,7 +173,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
         <group position={[sx,.08,sz]}>
           <mesh position={[0,1.25,0]}><cylinderGeometry args={[.055,.07,2.5,8]}/><meshStandardMaterial color="#354b55"/></mesh>
           <mesh position={[.18,2.2,0]}><boxGeometry args={[.42,.72,.28]}/><meshStandardMaterial color="#202f38"/></mesh>
-          <mesh ref={el=>{signalMats.current[index]=el as THREE.MeshBasicMaterial|null;}} position={[.18,2.2,.151]}><circleGeometry args={[.105,12]}/><meshBasicMaterial color="#35d49b" /></mesh>
+          <mesh position={[.18,2.2,.151]}><circleGeometry args={[.105,12]}/><meshBasicMaterial ref={el=>{signalMats.current[index]=el;}} color="#35d49b" />
           <Html position={[0,3,0]} center distanceFactor={24}><div className="scene-label">JUNCTION · {route.district.id.toUpperCase()}</div></Html>
         </group>
         {[0,1].map(lane=><group key={lane} ref={el=>{cars.current[index*2+lane]=el;}} position={[sx,.23,sz]}>

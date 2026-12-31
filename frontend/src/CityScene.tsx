@@ -92,7 +92,7 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>;
 }
 function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
-  const radius=88, ringNodes=32;
+  const radius=100, ringNodes=32;
   const roadMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#263640",roughness:.94}),[]);
   const shoulderMat=useMemo(()=>new THREE.MeshStandardMaterial({color:"#71858a",roughness:.9}),[]);
   const roadSegment=(a:[number,number],b:[number,number],width:number,key:string,color?:string)=>{
@@ -123,7 +123,7 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
       </group>;
     })}
     {/* Primary radial arterials tie the existing central street grid into the ring. */}
-    {[0,8,16,24].map((gate)=>roadSegment([ringPoint(gate)[0]*20/88,ringPoint(gate)[1]*20/88],ringPoint(gate),6.4,"radial-"+gate,"#f0d18b"))}
+    {[0,8,16,24].map((gate)=>roadSegment([ringPoint(gate)[0]*20/100,ringPoint(gate)[1]*20/100],ringPoint(gate),6.4,"radial-"+gate,"#f0d18b"))}
     {districts.map((d,index)=>{
       const angle=Math.atan2(d.z,d.x);
       const ringIndex=((Math.round(angle/(Math.PI*2)*ringNodes)%ringNodes)+ringNodes)%ringNodes;
@@ -156,7 +156,7 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
 }
 
 function MetropolitanTraffic({districts,density}:{districts:District[];density:number}) {
-  const radius=88,nodeCount=32;
+  const radius=100,nodeCount=32;
   const ringPoint=(index:number):[number,number]=>[Math.cos(index/nodeCount*Math.PI*2)*radius,Math.sin(index/nodeCount*Math.PI*2)*radius];
   const routes=useMemo(()=>districts.map((district,index)=>{
     const angle=Math.atan2(district.z,district.x);
@@ -169,12 +169,12 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
     let cursor=gate;
     while(cursor!==target){cursor=(cursor+direction+nodeCount)%nodeCount;outbound.push(ringPoint(cursor));}
     const anchor=ringPoint(target),elbow:[number,number]=[district.x,anchor[1]];
-    outbound.push(elbow,[district.x,district.z]);
+    const ringApproachLength=outbound.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-outbound[i][0],p[1]-outbound[i][1]),0);
+    outbound.push(elbow,[district.x,district.z],[district.x+14,district.z],[district.x+14,district.z+14]);
     const cleaned=outbound.filter((point,i)=>i===0||Math.hypot(point[0]-outbound[i-1][0],point[1]-outbound[i-1][1])>.1);
     const full=[...cleaned,...cleaned.slice(0,-1).reverse()];
     const lengths=full.slice(1).map((p,i)=>Math.hypot(p[0]-full[i][0],p[1]-full[i][1]));
-    const connectorLength=Math.hypot(district.x-elbow[0],district.z-elbow[1])+Math.hypot(elbow[0]-anchor[0],elbow[1]-anchor[1]);
-    const stopAt=lengths.slice(0,Math.max(1,lengths.length/2|0)).reduce((a,b)=>a+b,0)-connectorLength-3;
+    const stopAt=ringApproachLength-3;
     return {district,anchor,points:full,lengths,total:lengths.reduce((a,b)=>a+b,0),stopAt:Math.max(10,stopAt),valid:full.length>=4&&lengths.every(length=>length>.1)};
   }),[districts]);
   const cars=useRef<(THREE.Group|null)[]>([]);
@@ -1308,7 +1308,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
 
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><MetropolitanTraffic districts={districts} density={trafficDensity} /><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={vehicleIncidentMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && <><MetropolitanTraffic districts={districts} density={trafficDensity} /><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={value=>{setSelectedBimAsset(null);setSelectedRoad(null);setToolsOpen(false);setGisOpen(false);setAsset(value);}} selectedId={asset?.id ?? ""} />

@@ -198,8 +198,12 @@ function shortestCityRoadPath(graph:CityRoadGraph,start:string,end:string):[numb
   return ids.map(id=>graph.nodes.get(id)!);
 }
 function districtLocalLoop(graph:CityRoadGraph,district:District):[number,number][] {
-  const access="access:"+district.id;
-  const ids=[access,"local:"+district.id+":0:0","local:"+district.id+":3:0","local:"+district.id+":3:3","local:"+district.id+":0:3","local:"+district.id+":0:0",access];
+  const offset=districtAccessOffset(district),ix=[-28,-14,14,28].indexOf(offset[0]),iz=[-28,-14,14,28].indexOf(offset[1]);
+  const perimeter=["0:0","1:0","2:0","3:0","3:1","3:2","3:3","2:3","1:3","0:3","0:2","0:1"];
+  const start=perimeter.indexOf(ix+":"+iz);
+  if(start<0)return [];
+  const ordered=[...perimeter.slice(start),...perimeter.slice(0,start),perimeter[start]];
+  const ids=["access:"+district.id,...ordered.map(cell=>"local:"+district.id+":"+cell),"access:"+district.id];
   return ids.map(id=>graph.nodes.get(id)!).filter(Boolean);
 }
 

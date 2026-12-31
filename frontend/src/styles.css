@@ -658,3 +658,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  .city-emergency-planner{top:106px;left:6px;right:6px!important;bottom:auto!important;width:auto!important;max-height:26%;overflow:auto;padding:8px 10px!important}
  .city-emergency-planner>div:nth-child(n+4){display:none}
 }
+.command-shell:has(.city-experience-panel) .admin-pill{display:none}
+.city-experience-panel .scene-legend{display:none}
+.nav-group>summary{list-style:none;cursor:pointer;user-select:none}
+.nav-group>summary::-webkit-details-marker{display:none}
+.nav-group>summary::after{content:"+";float:right;color:#58798a;font-size:12px;line-height:10px}
+.nav-group[open]>summary::after{content:"−"}
+.nav-group:not([open]){gap:0}
+.nav-group:not([open])>summary{padding-bottom:7px}

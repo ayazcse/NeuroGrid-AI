@@ -142,7 +142,7 @@ const BIM_ASSETS: BIMAsset[] = (() => {
   );
   return items;
 })();
-function CivicMonument({ asset, selected, onClick }: { asset: BIMAsset & { seed: number; district: District }; selected: boolean; onClick: () => void }) {
+function CivicMonument({ asset, selected, showLabel, onClick }: { asset: BIMAsset & { seed: number; district: District }; selected: boolean; showLabel: boolean; onClick: () => void }) {
  const style=asset.seed%3, stone=style===0?"#d7c39b":style===1?"#b8c9c7":"#c6a77d";
  return <group position={[asset.x,.1,asset.z]} onClick={e=>{e.stopPropagation();onClick();}}>
   <mesh position={[0,.12,0]}><boxGeometry args={[5.4,.22,5.1]}/><meshStandardMaterial color="#647d7d"/></mesh>
@@ -161,10 +161,10 @@ function CivicMonument({ asset, selected, onClick }: { asset: BIMAsset & { seed:
    <mesh position={[0,2.45,0]}><boxGeometry args={[3.1,.22,1.35]}/><meshStandardMaterial color="#9c7952"/></mesh>
   </group>}
   {selected&&<mesh position={[0,.03,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[2.75,2.9,48]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
-  <Html position={[0,4.25,0]} center distanceFactor={18} style={{pointerEvents:"none"}}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>
+  {showLabel && <Html position={[0,4.25,0]} center distanceFactor={18} style={{pointerEvents:"none"}}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>}
  </group>;
 }
-function MosqueCampus({ asset, onClick }: { asset: BIMAsset; onClick: () => void }) {
+function MosqueCampus({ asset, showLabel, onClick }: { asset: BIMAsset; showLabel: boolean; onClick: () => void }) {
   return <group position={[asset.x,.1,asset.z]} onClick={e=>{e.stopPropagation();onClick();}}>
     <mesh position={[0,.08,0]}><boxGeometry args={[7.2,.16,7.2]}/><meshStandardMaterial color="#b7b4a5"/></mesh>
     <mesh position={[0,.18,0]}><boxGeometry args={[5.8,.12,5.8]}/><meshStandardMaterial color="#d8d1bd"/></mesh>
@@ -179,16 +179,16 @@ function MosqueCampus({ asset, onClick }: { asset: BIMAsset; onClick: () => void
     <mesh position={[0,1.15,1.94]}><boxGeometry args={[1.05,1.7,.12]}/><meshStandardMaterial color="#34767e"/></mesh>
     {[-2.7,2.7].map(x=><mesh key={x} position={[x,.22,0]}><boxGeometry args={[.1,.3,6.7]}/><meshStandardMaterial color="#8d9c91"/></mesh>)}
     <mesh position={[0,.22,-3.35]}><boxGeometry args={[6.7,.3,.1]}/><meshStandardMaterial color="#8d9c91"/></mesh>
-    <Html position={[0,5.05,0]} center distanceFactor={18}><div className="scene-label">COMMUNITY MOSQUE · DEDICATED PLOT</div></Html>
+    {showLabel && <Html position={[0,5.05,0]} center distanceFactor={18}><div className="scene-label">COMMUNITY MOSQUE · DEDICATED PLOT</div></Html>}
   </group>;
 }
 
-function BIMPortfolio({ districts, selectedId, onSelect, onInspect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; onInspect: (asset: BIMAsset) => void }) {
+function BIMPortfolio({ districts, selectedId, onSelect, onInspect, showAllLabels, selectedAssetId }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; onInspect: (asset: BIMAsset) => void; showAllLabels: boolean; selectedAssetId: string }) {
   const models = useMemo(() => BIM_ASSETS.map((asset,index) => {
     const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
     return {...asset, seed: index+401, district};
   }), [districts]);
-  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
+  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedId===asset.district.id} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";
@@ -927,6 +927,7 @@ type CitySceneProps = {
   districts: District[];
   selectedId: string;
   onSelect: (id: string) => void;
+  onLayerToggle?: (key: "buildings" | "roads" | "green" | "flood" | "air" | "sensors") => void;
   heatmap?: boolean;
   onHeatmapChange?: (value: boolean) => void;
   layers?: Partial<LayerVisibility>;
@@ -977,16 +978,32 @@ function ExpansionInfrastructure({layers,brainState}:{layers:string[];brainState
   </group>;
 }
 
-export default function CityScene({ districts, selectedId, onSelect, heatmap: controlledHeatmap, onHeatmapChange, layers, expansionLayers = [] }: CitySceneProps) {
+export default function CityScene({ districts, selectedId, onSelect, onLayerToggle, heatmap: controlledHeatmap, onHeatmapChange, layers, expansionLayers = [] }: CitySceneProps) {
   const [localHeatmap, setLocalHeatmap] = useState(false);
   const heatmap = controlledHeatmap ?? localHeatmap;
   const setHeatmap = (value: boolean) => onHeatmapChange ? onHeatmapChange(value) : setLocalHeatmap(value);
-  const showBuildings = layers?.buildings ?? true;
-  const showRoads = layers?.roads ?? true;
-  const showGreen = layers?.green ?? true;
-  const showDistricts = heatmap || (layers?.flood ?? false) || (layers?.air ?? false);
-  const showSensors = layers?.sensors ?? true;
-  const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
+  const [localLayers,setLocalLayers] = useState({buildings:true,roads:true,green:true,flood:false,air:false,sensors:true});
+  const activeLayers = layers ?? localLayers;
+  const [gisOpen,setGisOpen] = useState(false);
+  const [toolsOpen,setToolsOpen] = useState(false);
+  const [controlsHidden,setControlsHidden] = useState(false);
+  const [showAllLabels,setShowAllLabels] = useState(false);
+  const [searchQuery,setSearchQuery] = useState("");
+  const [extraLayerState,setExtraLayerState] = useState<string[]>(expansionLayers);
+  const [cameraReset,setCameraReset] = useState(0);
+  const showBuildings = activeLayers.buildings ?? true;
+  const showRoads = activeLayers.roads ?? true;
+  const showGreen = activeLayers.green ?? true;
+  const showDistricts = heatmap || (activeLayers.flood ?? false) || (activeLayers.air ?? false);
+  const showSensors = activeLayers.sensors ?? true;
+  const overlayMode: "risk" | "air" | "water" = activeLayers.air ? "air" : activeLayers.flood ? "water" : "risk";
+  const toggleLayer = (key:string) => {
+    if (["buildings","roads","green","flood","air","sensors"].includes(key)) {
+      if (onLayerToggle) onLayerToggle(key as "buildings" | "roads" | "green" | "flood" | "air" | "sensors");
+      else setLocalLayers(prev=>({...prev,[key]:!prev[key as keyof typeof prev]}));
+    } else if (key === "traffic") setTrafficVisible(v=>!v);
+    else setExtraLayerState(prev=>prev.includes(key)?prev.filter(v=>v!==key):[...prev,key]);
+  };
   const [trafficVisible, setTrafficVisible] = useState(true);
   const [brainState, setBrainState] = useState<any>(null);
   const brainRevisionRef = useRef<number | null>(null);
@@ -1052,19 +1069,41 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const shellRef = useRef<HTMLDivElement>(null);
   useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
   const toggleFullScreen = async () => { try { if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.(); else await document.exitFullscreen?.(); } catch { setFullScreen(false); } };
-  return <div ref={shellRef} className="city-canvas city-scene-shell">
-    <div className="twin-controls scene-switcher" style={{top:52,zIndex:12}}>{(Object.keys(SCENE_PRESETS) as TwinScene[]).map(key => <button key={key} className={scene===key ? "twin-control active" : "twin-control"} onClick={() => {setScene(key);if(key==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(key==="traffic")setTrafficVisible(true);}}>{SCENE_PRESETS[key].label}</button>)}<button className={nightMode ? "twin-control active" : "twin-control"} onClick={()=>setNightMode(v=>!v)}>{nightMode?"☾ Night":"☀ Day"}</button><button className={autoDayNight ? "twin-control active" : "twin-control"} onClick={()=>setAutoDayNight(v=>!v)}>{autoDayNight?"◷ Auto cycle ON":"◷ Auto cycle"}</button></div>
-    <div className="twin-controls">
-      <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
-      <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
-      {(["fire","flood","evacuation","crowd","road","off"] as EmergencyMode[]).map(mode => <button key={mode} className={emergencyMode === mode ? "twin-control active" : "twin-control"} onClick={() => setEmergencyMode(mode)}>{mode === "off" ? "Incident OFF" : mode.toUpperCase()}</button>)}
-      <button className="twin-control" onClick={() => setTrafficMode(m => m === "adaptive" ? "east-west" : m === "east-west" ? "north-south" : "adaptive")}>Signal: {trafficMode === "adaptive" ? "AUTO" : trafficMode === "east-west" ? "E–W GREEN" : "N–S GREEN"}</button>
-      <button className="twin-control" onClick={() => setTrafficDensity(d => d >= .9 ? .2 : Math.min(.95, d + .25))}>Flow: {trafficDensity < .4 ? "LOW" : trafficDensity < .75 ? "MED" : "HIGH"}</button>
-      <button className={osmVisible ? "twin-control active" : "twin-control"} onClick={() => setOsmVisible(v => !v)}>{osmVisible ? "⌖ OSM GIS · ON" : "⌖ OSM GIS"}</button>
-      <span className="twin-quality">BIM + CIVIC LANDMARKS · HELIPAD & AIR UNIT · SELECT ANY BUILDING</span>
-      <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
-    </div>
-    <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
+  const chooseScene=(next:TwinScene)=>{setScene(next);if(next==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(next==="traffic")setTrafficVisible(true);};
+  const availableBuildings=BIM_ASSETS.filter(item=>item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())).slice(0,7);
+  const selectBuilding=(building:BIMAsset)=>{const nearest=districts.reduce((best,d)=>Math.hypot(d.x-building.x,d.z-building.z)<Math.hypot(best.x-building.x,best.z-building.z)?d:best,districts[0]);onSelect(nearest.id);setAsset(null);setSelectedBimAsset(building);setScene("bim");setSearchQuery(building.name);};
+  const district=districts.find(item=>item.id===selectedId)||districts[0];
+  const layerRows=[["buildings","Buildings"],["roads","Roads"],["green","Green spaces"],["flood","Water"],["underground","Underground"],["sensors","Sensors"],["power","Energy"],["traffic","Traffic"]];
+  const layerEnabled=(key:string)=>key==="traffic"?trafficVisible:["buildings","roads","green","flood","air","sensors"].includes(key)?Boolean(activeLayers[key as keyof typeof activeLayers]):extraLayerState.includes(key);
+  return <div ref={shellRef} className={"city-canvas city-scene-shell "+(controlsHidden?"controls-hidden":"")}>
+    {!controlsHidden && <div className="city-primary-toolbar">
+      <div className="city-mode-tabs" role="tablist" aria-label="City view modes">
+        {[["overview","City Overview"],["traffic","Traffic"],["industrial","Infrastructure"],["bim","BIM"],["environment","Environment"],["emergency","Emergency"]].map(([key,label])=><button key={key} role="tab" aria-selected={scene===key} className={scene===key?"active":""} onClick={()=>chooseScene(key as TwinScene)}>{label}</button>)}
+      </div>
+      <div className="city-toolbar-actions">
+        <button className={gisOpen?"active":""} onClick={()=>{setGisOpen(v=>!v);setToolsOpen(false);}}>Layers</button>
+        <button className={toolsOpen?"active":""} onClick={()=>{setToolsOpen(v=>!v);setGisOpen(false);}}>Tools</button>
+        <button onClick={()=>setShowAllLabels(v=>!v)} className={showAllLabels?"active":""}>Labels</button>
+        <button onClick={()=>setCameraReset(v=>v+1)}>Reset view</button>
+        <button onClick={toggleFullScreen}>{fullScreen?"Exit full screen":"Full screen"}</button>
+        <button onClick={()=>setControlsHidden(true)} aria-label="Hide interface controls">Hide UI</button>
+      </div>
+    </div>}
+    {controlsHidden && <button className="city-ui-reveal" onClick={()=>setControlsHidden(false)}>Show controls</button>}
+    {!controlsHidden && gisOpen && <section className="city-flyout city-gis-panel" aria-label="GIS layers"><header><b>GIS layers</b><button onClick={()=>setGisOpen(false)}>×</button></header>{layerRows.map(([key,label])=><label key={key}><span>{label}</span><input type="checkbox" checked={layerEnabled(key)} onChange={()=>toggleLayer(key)}/></label>)}<p>Toggle spatial layers without leaving the 3D view.</p></section>}
+    {!controlsHidden && toolsOpen && <section className="city-flyout city-tools-panel" aria-label="City tools"><header><b>City tools</b><button onClick={()=>setToolsOpen(false)}>×</button></header>
+      <label className="city-search-label">Search building<input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="Name or asset…" /></label>
+      {searchQuery.trim()&&<div className="city-search-results">{availableBuildings.map(item=><button key={item.id} onClick={()=>selectBuilding(item)}>{item.name}<small>{item.category}</small></button>)}{!availableBuildings.length&&<small>No matching BIM asset found.</small>}</div>}
+      <label className="city-select-label">District<select value={selectedId} onChange={e=>onSelect(e.target.value)}>{districts.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="city-tool-toggle"><span>Risk heatmap</span><input type="checkbox" checked={heatmap} onChange={e=>setHeatmap(e.target.checked)}/></label>
+      <label className="city-tool-toggle"><span>Night lighting</span><input type="checkbox" checked={nightMode} onChange={e=>setNightMode(e.target.checked)}/></label>
+      <label className="city-tool-toggle"><span>Auto day / night</span><input type="checkbox" checked={autoDayNight} onChange={e=>setAutoDayNight(e.target.checked)}/></label>
+      <label className="city-select-label">Traffic signals<select value={trafficMode} onChange={e=>setTrafficMode(e.target.value as TrafficMode)}><option value="adaptive">Adaptive AUTO</option><option value="east-west">East–west green</option><option value="north-south">North–south green</option></select></label>
+      <label className="city-select-label">Traffic density<select value={trafficDensity.toFixed(2)} onChange={e=>setTrafficDensity(Number(e.target.value))}><option value=".2">Low</option><option value=".55">Medium</option><option value=".9">High</option></select></label>
+      <label className="city-select-label">Incident mode<select value={emergencyMode} onChange={e=>setEmergencyMode(e.target.value as EmergencyMode)}><option value="off">No incident</option><option value="fire">Fire</option><option value="flood">Flood</option><option value="evacuation">Evacuation</option><option value="crowd">Crowd</option><option value="road">Road damage</option></select></label>
+      <label className="city-tool-toggle"><span>OpenStreetMap context</span><input type="checkbox" checked={osmVisible} onChange={e=>setOsmVisible(e.target.checked)}/></label>
+    </section>}
+    <Canvas key={cameraReset} camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
       <SceneCamera scene={scene} />
       {brainState && <Html position={[0,7.2,0]} center distanceFactor={34}><div className="scene-label">CITY BRAIN · REV {brainState.revision} · {brainState.state.active_scenario?.replace(/_/g," ").toUpperCase()}</div></Html>}
       {brainState && <>
@@ -1081,14 +1120,14 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <directionalLight position={[18, 28, 12]} intensity={nightMode ? .42 : 2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
-      {expansionLayers.length > 0 && <ExpansionInfrastructure layers={expansionLayers} brainState={brainState} />}
+      {expansionLayers.length > 0 && <ExpansionInfrastructure layers={Array.from(new Set([...expansionLayers,...extraLayerState]))} brainState={brainState} />}
       {showRoads && <RoadNetwork />}\n      <HospitalNode />
       <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}\n      {/* Central park is rendered in the dedicated park parcel, not over the central road junction. */}\n      {showRoads && <MetroTransit />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
-      {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={setSelectedBimAsset} />}
+      {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={value=>{setAsset(null);setSelectedBimAsset(value);}} showAllLabels={showAllLabels} selectedAssetId={selectedBimAsset?.id||""} />}
       {scene === "bim" && selectedBimAsset && <BIMInterior asset={selectedBimAsset} />}
       {scene === "environment" && <group>{[-15,-5,5,15].map((x,i)=><mesh key={i} position={[x,4.5,8]}><sphereGeometry args={[1.2+i*.22,16,12]}/><meshBasicMaterial color={i%2?"#d6a75d":"#58a9bd"} transparent opacity={.12} depthWrite={false}/></mesh>)}<Html position={[0,8,8]} center distanceFactor={22}><div className="scene-label">AQI {brainState ? Math.round(brainState.state.aqi) : "--"} · FLOOD RISK {brainState ? Math.round(brainState.state.flood_risk) : "--"} · SIMULATED</div></Html></group>}
 
@@ -1106,6 +1145,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
     </Canvas>
     <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />
     {selectedBimAsset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">IFC4 BIM · {selectedBimAsset.category.toUpperCase()}</span><h3>{selectedBimAsset.name}</h3><p>MODEL ELEMENT · {selectedBimAsset.id.toUpperCase()}</p></div><button aria-label="Close BIM details" onClick={() => setSelectedBimAsset(null)}>×</button></div><div className="asset-detail-status"><i /> BIM MASSING MODEL</div><div className="asset-detail-metrics"><div><span>Height</span><b>{selectedBimAsset.h.toFixed(1)} m</b></div><div><span>Footprint</span><b>{(selectedBimAsset.w*selectedBimAsset.d).toFixed(1)} m²</b></div><div><span>Floors (est.)</span><b>{Math.max(1,Math.round(selectedBimAsset.h/3.2))}</b></div></div></div>}{asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
-    <div className="scene-legend"><span><i className="dot cyan" /> {SCENE_PRESETS[scene].label}</span><span>{nightMode ? "Night lighting" : "Day lighting"}</span><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
+    {(selectedBimAsset||asset) && !controlsHidden && <div className="city-context-chip"><span>{selectedBimAsset?"BUILDING / BIM":"CITY ASSET"}</span><b>{selectedBimAsset?.name||asset?.name}</b><small>{selectedBimAsset?`${selectedBimAsset.category} · ${selectedBimAsset.h.toFixed(1)} m high`:asset?.status}</small><button onClick={()=>{setSelectedBimAsset(null);setAsset(null);}}>Clear selection</button></div>}
+    {!controlsHidden && <div className="scene-legend"><span><i className="dot cyan" /> {SCENE_PRESETS[scene].label}</span><span>{nightMode ? "Night lighting" : "Day lighting"}</span><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>}
   </div>;
 }

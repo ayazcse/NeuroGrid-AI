@@ -7,15 +7,15 @@ const TwinExpansionWorkspace = lazy(() => import("./TwinExpansionWorkspace"));
 
 const districts = [
   { id: "central", name: "Central Business District", risk: 3, color: "#29b9d5", x: 0, z: 0, traffic: 72, air: 38, energy: 81, water: 64 },
-  { id: "north", name: "North Residential Quarter", risk: 2, color: "#29b9d5", x: 0, z: -36, traffic: 48, air: 29, energy: 67, water: 73 },
-  { id: "east", name: "East Innovation & Technology", risk: 4, color: "#e4ad55", x: 36, z: 0, traffic: 86, air: 61, energy: 92, water: 58 },
-  { id: "west", name: "West Residential Quarter", risk: 1, color: "#29b9d5", x: -36, z: 0, traffic: 34, air: 25, energy: 54, water: 69 },
-  { id: "south", name: "South Commercial District", risk: 3, color: "#d4a75f", x: 0, z: 36, traffic: 67, air: 42, energy: 76, water: 62 },
-  { id: "civic", name: "Civic & Government District", risk: 2, color: "#29b9d5", x: -30, z: -30, traffic: 41, air: 31, energy: 63, water: 71 },
-  { id: "health", name: "Healthcare District", risk: 2, color: "#29b9d5", x: 36, z: 30, traffic: 59, air: 34, energy: 88, water: 79 },
-  { id: "education", name: "Education & Research District", risk: 1, color: "#29b9d5", x: -30, z: 36, traffic: 38, air: 24, energy: 61, water: 74 },
-  { id: "industrial", name: "Industrial & Logistics District", risk: 4, color: "#e4ad55", x: 60, z: -30, traffic: 81, air: 68, energy: 94, water: 49 },
-  { id: "green", name: "Green & Recreation District", risk: 1, color: "#29b9d5", x: 30, z: -60, traffic: 26, air: 18, energy: 39, water: 86 }
+  { id: "north", name: "North Residential Quarter", risk: 2, color: "#29b9d5", x: 0, z: -52, traffic: 48, air: 29, energy: 67, water: 73 },
+  { id: "east", name: "East Innovation & Technology", risk: 4, color: "#e4ad55", x: 52, z: 0, traffic: 86, air: 61, energy: 92, water: 58 },
+  { id: "west", name: "West Residential Quarter", risk: 1, color: "#29b9d5", x: -52, z: 0, traffic: 34, air: 25, energy: 54, water: 69 },
+  { id: "south", name: "South Commercial District", risk: 3, color: "#d4a75f", x: 0, z: 52, traffic: 67, air: 42, energy: 76, water: 62 },
+  { id: "civic", name: "Civic & Government District", risk: 2, color: "#29b9d5", x: -38, z: -38, traffic: 41, air: 31, energy: 63, water: 71 },
+  { id: "health", name: "Healthcare District", risk: 2, color: "#29b9d5", x: 44, z: 38, traffic: 59, air: 34, energy: 88, water: 79 },
+  { id: "education", name: "Education & Research District", risk: 1, color: "#29b9d5", x: -44, z: 42, traffic: 38, air: 24, energy: 61, water: 74 },
+  { id: "industrial", name: "Industrial & Logistics District", risk: 4, color: "#e4ad55", x: 68, z: -34, traffic: 81, air: 68, energy: 94, water: 49 },
+  { id: "green", name: "Green & Recreation District", risk: 1, color: "#29b9d5", x: 38, z: -68, traffic: 26, air: 18, energy: 39, water: 86 }
 
 ];
 const trend = Array.from({ length: 24 }, (_, i) => ({ time: String(i).padStart(2, "0") + ":00", traffic: 34 + Math.sin(i / 3) * 18 + (i > 7 && i < 11 ? 27 : 0) + (i > 16 && i < 20 ? 22 : 0), energy: 48 + Math.cos(i / 4) * 12 + (i > 17 ? 16 : 0), pollution: 22 + Math.sin(i / 5) * 9 + (i > 7 && i < 12 ? 12 : 0) }));

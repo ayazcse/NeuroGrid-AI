@@ -944,7 +944,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
       <Terrain />
       {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
-      {showRoads && <WaterwayAndBridge />}\n      {showGreen && <CentralPark />}\n      {showRoads && <MetroTransit />}
+      {showRoads && <WaterwayAndBridge />}\n      {/* Central park is rendered in the dedicated park parcel, not over the central road junction. */}\n      {showRoads && <MetroTransit />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}

@@ -129,6 +129,63 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
   })}</group>;
 }
 
+function MetropolitanTraffic({districts,density}:{districts:District[];density:number}) {
+  const routes=useMemo(()=>districts.filter(d=>Math.hypot(d.x,d.z)>21).map(d=>{
+    const start:[number,number]=[Math.max(-20,Math.min(20,d.x)),Math.max(-20,Math.min(20,d.z))];
+    const elbow:[number,number]=[d.x,start[1]];
+    const end:[number,number]=[d.x,d.z];
+    const points=[start,elbow,end].filter((p,i,a)=>i===0||Math.hypot(p[0]-a[i-1][0],p[1]-a[i-1][1])>.1);
+    const lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+    return {district:d,points,lengths,total:lengths.reduce((a,b)=>a+b,0)};
+  }).filter(r=>r.total>12),[districts]);
+  const cars=useRef<(THREE.Group|null)[]>([]);
+  const signalMats=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
+  useFrame((state,delta)=>{
+    routes.forEach((route,index)=>{
+      const green=(state.clock.elapsedTime+index*1.7)%14<8.5;
+      const signal=signalMats.current[index];
+      if(signal){signal.color.set(green?"#35d49b":"#f0444b");signal.emissive?.set(green?"#1a9d70":"#a3262d");}
+      [0,1].forEach(lane=>{
+        const carIndex=index*2+lane,car=cars.current[carIndex];
+        if(!car)return;
+        const key=carIndex;
+        const prior=(car.userData.distance as number|undefined)??(lane*route.total*.48);
+        const stop=5.2;
+        let next=prior;
+        const speed=3.4*(1-density*.35);
+        if(!( !green && prior>=stop && prior<stop+1.2)) next+=speed*Math.min(delta,.05);
+        if(next>route.total)next=next-route.total;
+        car.userData.distance=next;
+        let remaining=next,segment=0;
+        while(segment<route.lengths.length-1&&remaining>route.lengths[segment]){remaining-=route.lengths[segment];segment++;}
+        const a=route.points[segment],b=route.points[segment+1]||route.points[segment];
+        const length=route.lengths[segment]||1,t=Math.min(1,remaining/length);
+        const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+        car.position.set(x,.23+lane*.015,z+(lane===0?.48:-.48));
+        car.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+      });
+    });
+  });
+  return <group>
+    {routes.map((route,index)=>{
+      const [sx,sz]=route.points[0];
+      return <group key={route.district.id}>
+        <group position={[sx,.08,sz]}>
+          <mesh position={[0,1.25,0]}><cylinderGeometry args={[.055,.07,2.5,8]}/><meshStandardMaterial color="#354b55"/></mesh>
+          <mesh position={[.18,2.2,0]}><boxGeometry args={[.42,.72,.28]}/><meshStandardMaterial color="#202f38"/></mesh>
+          <mesh ref={el=>{signalMats.current[index]=el as THREE.MeshBasicMaterial|null;}} position={[.18,2.2,.151]}><circleGeometry args={[.105,12]}/><meshBasicMaterial color="#35d49b" /></mesh>
+          <Html position={[0,3,0]} center distanceFactor={24}><div className="scene-label">JUNCTION · {route.district.id.toUpperCase()}</div></Html>
+        </group>
+        {[0,1].map(lane=><group key={lane} ref={el=>{cars.current[index*2+lane]=el;}} position={[sx,.23,sz]}>
+          <mesh castShadow><boxGeometry args={[1.02,.34,.52]}/><meshStandardMaterial color={lane===0?"#27bdd4":"#e3ad5d"} metalness={.28} roughness={.34}/></mesh>
+          <mesh position={[.06,.2,0]}><boxGeometry args={[.48,.18,.43]}/><meshPhysicalMaterial color="#a8d9e2" roughness={.2}/></mesh>
+          {[-.31,.31].map(z=><mesh key={z} position={[.43,.04,z]}><boxGeometry args={[.04,.08,.07]}/><meshBasicMaterial color="#fff0c4"/></mesh>)}
+        </group>)}
+      </group>;
+    })}
+  </group>;
+}
+
 function SmartSceneLabel({position,children,forceVisible=false,maxDistance=18}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
   const ref=useRef<THREE.Group>(null);
   const {camera}=useThree();
@@ -1201,7 +1258,7 @@ export default function CityScene({ districts, selectedId, onSelect, onLayerTogg
 
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={vehicleIncidentMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && <><MetropolitanTraffic districts={districts} density={trafficDensity} /><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={vehicleIncidentMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={value=>{setSelectedBimAsset(null);setSelectedRoad(null);setToolsOpen(false);setGisOpen(false);setAsset(value);}} selectedId={asset?.id ?? ""} />

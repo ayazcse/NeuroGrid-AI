@@ -70,6 +70,7 @@ class CityBrain:
             "emergency_corridor": False,
             "signal_plan": "adaptive_normal",
             "vehicle_reroutes": 0,
+            "vehicle_reroutes_active": False,
             "energy_shift_percent": 0.0,
             "water_leak_detected": False,
             "lighting_mode": "day",

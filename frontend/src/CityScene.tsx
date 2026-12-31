@@ -113,12 +113,31 @@ function CivicMonument({ asset, selected, onClick }: { asset: BIMAsset & { seed:
   <Html position={[0,4.25,0]} center distanceFactor={18} style={{pointerEvents:"none"}}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>
  </group>;
 }
+function MosqueCampus({ asset, onClick }: { asset: BIMAsset; onClick: () => void }) {
+  return <group position={[asset.x,.1,asset.z]} onClick={e=>{e.stopPropagation();onClick();}}>
+    <mesh position={[0,.08,0]}><boxGeometry args={[7.2,.16,7.2]}/><meshStandardMaterial color="#b7b4a5"/></mesh>
+    <mesh position={[0,.18,0]}><boxGeometry args={[5.8,.12,5.8]}/><meshStandardMaterial color="#d8d1bd"/></mesh>
+    <mesh position={[0,1.45,0]} castShadow><boxGeometry args={[4.1,2.5,3.8]}/><meshStandardMaterial color="#e4dfcf" roughness={0.72}/></mesh>
+    <mesh position={[0,2.8,0]}><sphereGeometry args={[1.55,28,16,0,Math.PI*2,0,Math.PI/2]}/><meshStandardMaterial color="#398b91" metalness={0.18} roughness={0.3}/></mesh>
+    <mesh position={[0,4.15,0]}><cylinderGeometry args={[.055,.075,.42,10]}/><meshStandardMaterial color="#d7b66e" metalness={.55}/></mesh>
+    {[-1,1].flatMap(x=>[-1,1].map(z=><group key={x+":"+z} position={[x*2.65,0,z*2.65]}>
+      <mesh position={[0,2.05,0]} castShadow><cylinderGeometry args={[.18,.25,3.9,12]}/><meshStandardMaterial color="#ded8c7"/></mesh>
+      <mesh position={[0,4.1,0]}><coneGeometry args={[.3,.65,12]}/><meshStandardMaterial color="#3d858b"/></mesh>
+      <mesh position={[0,4.55,0]}><sphereGeometry args={[.1,10,8]}/><meshStandardMaterial color="#d8b86d" metalness={.6}/></mesh>
+    </group>))}
+    <mesh position={[0,1.15,1.94]}><boxGeometry args={[1.05,1.7,.12]}/><meshStandardMaterial color="#34767e"/></mesh>
+    {[-2.7,2.7].map(x=><mesh key={x} position={[x,.22,0]}><boxGeometry args={[.1,.3,6.7]}/><meshStandardMaterial color="#8d9c91"/></mesh>)}
+    <mesh position={[0,.22,-3.35]}><boxGeometry args={[6.7,.3,.1]}/><meshStandardMaterial color="#8d9c91"/></mesh>
+    <Html position={[0,5.05,0]} center distanceFactor={18}><div className="scene-label">COMMUNITY MOSQUE · DEDICATED PLOT</div></Html>
+  </group>;
+}
+
 function BIMPortfolio({ districts, selectedId, onSelect, onInspect }: { districts: District[]; selectedId: string; onSelect: (id: string) => void; onInspect: (asset: BIMAsset) => void }) {
   const models = useMemo(() => BIM_ASSETS.map((asset,index) => {
     const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
     return {...asset, seed: index+401, district};
   }), [districts]);
-  return <group>{models.map(asset => asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
+  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedId===asset.district.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";

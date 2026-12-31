@@ -516,3 +516,34 @@ def test_uploaded_csv_rejects_non_utf8_content_and_empty_rows():
     )
     assert invalid_encoding.status_code == 422
     assert empty.status_code == 422
+
+
+def test_city_brain_exposes_twenty_agents_and_simulation_mode():
+    response = client.get("/api/city-brain")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["agent_count"] == 20
+    assert payload["mode"] == "synthetic_simulation"
+    assert len(payload["agents"]) == 20
+
+
+def test_city_brain_command_endpoint_executes_and_is_idempotent():
+    command = {"command": "Optimise city traffic", "request_id": "api-traffic-test-001"}
+    first = client.post("/api/city-brain/command", json=command)
+    assert first.status_code == 200
+    payload = first.json()
+    assert payload["status"] == "completed"
+    assert payload["scenario"]["id"] == "peak_traffic"
+    assert payload["scene_effects"]["vehicle_reroutes_active"] is True
+    duplicate = client.post("/api/city-brain/command", json=command)
+    assert duplicate.status_code == 200
+    assert duplicate.json()["duplicate"] is True
+
+
+def test_city_brain_rejects_unknown_scenario():
+    response = client.post("/api/city-brain/command", json={
+        "command": "unsupported",
+        "scenario": "not-a-real-scenario",
+        "request_id": "api-invalid-test-001"
+    })
+    assert response.status_code == 422

@@ -490,3 +490,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 @media(max-width:1250px){.command-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.command-topbar{flex-wrap:wrap}.command-top-metrics{min-width:420px}}
 @media(max-width:850px){.command-content{padding:10px}.command-topbar{padding:9px 12px}.command-brand-mini{min-width:0}.command-view-tabs{width:100%}.command-view-tabs button{padding:9px 12px}.city-stage{height:510px}.stage-traffic-card{top:104px}.stage-layers{bottom:10px}}
 @media(max-width:600px){.command-top-metrics{min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}.command-brand-mini{height:36px}.weather-pill{display:none}.command-view-tabs{gap:2px}.command-view-tabs button{padding:8px 10px;font-size:9px}.command-heading{gap:8px}.city-stage{height:480px}.stage-traffic-card{display:none}.stage-layers{width:132px;max-height:175px;overflow:auto}.command-bottom-grid{grid-template-columns:1fr}.command-card{padding:12px}}
+
+
+/* Live connector readiness — explicit provider vs pending integration states */
+.feed-status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.feed-status-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center;padding:12px 14px;background:rgba(9,27,43,.72);border:1px solid rgba(75,133,160,.2);border-radius:9px;min-width:0}
+.feed-status-row>span{font-size:12px;font-weight:650;color:#dceaf2;text-transform:capitalize}
+.feed-status-row>b{font-size:9px;letter-spacing:.06em;text-align:right}
+.feed-status-row>small{grid-column:1/-1;color:#8299a9;font-size:10px}
+.feed-status-row .feed-ready{color:#62d6aa}
+.feed-status-row .feed-pending{color:#e4b66c}
+@media(max-width:680px){.feed-status-list{grid-template-columns:1fr}.feed-status-row{grid-template-columns:minmax(0,1fr) auto}}

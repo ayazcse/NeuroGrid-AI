@@ -17,6 +17,7 @@ const districts = [
   { id: "industrial", name: "Industrial & Logistics District", risk: 4, color: "#e4ad55", x: 60, z: -30, traffic: 81, air: 68, energy: 94, water: 49 },
   { id: "green", name: "Green & Recreation District", risk: 1, color: "#29b9d5", x: 30, z: -60, traffic: 26, air: 18, energy: 39, water: 86 }
 
+];
 const trend = Array.from({ length: 24 }, (_, i) => ({ time: String(i).padStart(2, "0") + ":00", traffic: 34 + Math.sin(i / 3) * 18 + (i > 7 && i < 11 ? 27 : 0) + (i > 16 && i < 20 ? 22 : 0), energy: 48 + Math.cos(i / 4) * 12 + (i > 17 ? 16 : 0), pollution: 22 + Math.sin(i / 5) * 9 + (i > 7 && i < 12 ? 12 : 0) }));
 const format = (n: number) => Math.round(n).toLocaleString("en-IN");
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");

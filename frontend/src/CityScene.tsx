@@ -126,6 +126,16 @@ function Building({ x, z, h, w, d, seed, selected, label, showLabel, forceLabel,
     {(style===0||style===3||style===4)&&<mesh position={[0,h+.08,0]}><boxGeometry args={[w+.12,.16,d+.12]}/><meshStandardMaterial color={roof}/></mesh>}
     {style===3&&<mesh position={[0,h+.72,0]} castShadow><boxGeometry args={[w*.72,1.2,d*.72]}/><meshStandardMaterial color="#547b89" metalness={.28} roughness={.3}/></mesh>}
     {style===0&&<mesh position={[w*.2,h+.3,-d*.2]}><cylinderGeometry args={[.12,.14,.42,10]}/><meshStandardMaterial color="#d3d8d4"/></mesh>}
+    {/* Architectural base, recessed glazed entry and clear street-facing threshold. */}
+    <mesh position={[0,.12,0]} receiveShadow><boxGeometry args={[w+.18,.2,d+.18]}/><meshStandardMaterial color={style===3?"#405761":"#879398"} roughness={.82}/></mesh>
+    <mesh position={[0,.78,d/2+.014]}><boxGeometry args={[Math.min(1.05,w*.34),1.18,.035]}/><meshPhysicalMaterial color="#397b8b" roughness={.2} metalness={.18}/></mesh>
+    <mesh position={[0,1.42,d/2+.045]}><boxGeometry args={[Math.min(1.5,w*.5),.12,.34]}/><meshStandardMaterial color={style===3?"#8ed7e3":"#c4b99e"} metalness={.18}/></mesh>
+    {/* Vertical fins vary the facade rhythm between building families. */}
+    {(style===1||style===3||style===5)&&[-1,1].map(side=><mesh key={"fin"+side} position={[side*(w/2-.09),h*.52,d/2+.035]}><boxGeometry args={[.12,h*.94,.12]}/><meshStandardMaterial color={style===3?"#4d7180":"#d0d4ce"} metalness={.22} roughness={.38}/></mesh>)}
+    {/* Rooftop plant room and HVAC units give the roof an operational profile. */}
+    <mesh position={[w*.23,h+.28,-d*.2]} castShadow><boxGeometry args={[Math.max(.48,w*.3),.48,Math.max(.42,d*.28)]}/><meshStandardMaterial color="#647781" roughness={.8}/></mesh>
+    {[-1,1].map(side=><group key={"hvac"+side} position={[side*w*.23,h+.56,-d*.2]}><mesh><boxGeometry args={[.24,.12,.24]}/><meshStandardMaterial color="#b5c2c3" metalness={.35}/></mesh><mesh position={[0,.075,0]}><cylinderGeometry args={[.065,.065,.025,10]}/><meshStandardMaterial color="#263c46"/></mesh></group>)}
+    {style===4&&[-1,1].map(side=><mesh key={"solar"+side} position={[side*w*.22,h+.19,d*.16]} rotation={[-.12,0,0]}><boxGeometry args={[w*.28,.035,d*.34]}/><meshStandardMaterial color="#235b75" metalness={.52} roughness={.26}/></mesh>)}
     {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
     {showLabel&&<SmartSceneLabel position={[0,h+.85,0]} forceVisible={forceLabel} maxDistance={18}>{label.toUpperCase()}</SmartSceneLabel>}
   </group>;

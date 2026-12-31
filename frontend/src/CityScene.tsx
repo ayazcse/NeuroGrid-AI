@@ -659,9 +659,9 @@ function GreenSpaces() {
 }
 
 function CentralPark() {
-  const trees = useMemo(() => Array.from({length:24},(_,i) => {
+  const trees = useMemo<Array<[number, number]>>(() => Array.from({length:24},(_,i) => {
     const a = (i/24)*Math.PI*2, r = i%2===0 ? 3.6 : 4.25;
-    return [Math.cos(a)*r, Math.sin(a)*r] as [number,number];
+    return [Math.cos(a)*r, Math.sin(a)*r];
   }),[]);
   return <group position={[0,.1,0]}>
     <mesh position={[0,.02,0]}><boxGeometry args={[9.2,.12,9.2]}/><meshStandardMaterial color="#426f55" roughness={1}/></mesh>

@@ -66,7 +66,11 @@ class TwinExpansionEngine:
 
     def snapshot(self) -> dict[str, Any]:
         with self.lock:
-            return {"platform":"NEUROGRID EXPANSION ENGINE","mode":"synthetic_simulation","provenance":"synthetic_simulation","revision":self.state["revision"],"updated_at":self.state["updated_at"],"systems":copy.deepcopy(self.state["systems"]),"metrics":copy.deepcopy(self.state["metrics"]),"scenario_history":copy.deepcopy(self.state["scenario_history"][-20:]),"timeline":copy.deepcopy(self.state["timeline"][-48:]),"last_outcome":copy.deepcopy(self.state["last_outcome"]),"building_model":copy.deepcopy(self.state["building_model"]),"underground_model":copy.deepcopy(self.state["underground_model"]),"energy_model":copy.deepcopy(self.state["energy_model"]),"mobility_model":copy.deepcopy(self.state["mobility_model"]),"population_model":copy.deepcopy(self.state["population_model"]),"scenarios":[{"id":key,"label":value["label"]} for key,value in SCENARIOS.items()]}
+            systems = copy.deepcopy(self.state["systems"])
+            risk_base = self.state["metrics"]["asset_failure_risk_pct"]
+            maintenance = [{"asset": item["name"], "system_id": key, "risk_pct": clamp(risk_base + (100-item["health"])*.32), "health_pct": item["health"], "priority": "HIGH" if risk_base + (100-item["health"])*.32 >= 35 else "WATCH" if risk_base + (100-item["health"])*.32 >= 20 else "ROUTINE"} for key,item in systems.items()]
+            maintenance.sort(key=lambda item:item["risk_pct"], reverse=True)
+            return {"platform":"NEUROGRID EXPANSION ENGINE","mode":"synthetic_simulation","provenance":"synthetic_simulation","revision":self.state["revision"],"updated_at":self.state["updated_at"],"systems":systems,"metrics":copy.deepcopy(self.state["metrics"]),"maintenance_forecast":maintenance[:8],"scenario_history":copy.deepcopy(self.state["scenario_history"][-20:]),"timeline":copy.deepcopy(self.state["timeline"][-48:]),"last_outcome":copy.deepcopy(self.state["last_outcome"]),"building_model":copy.deepcopy(self.state["building_model"]),"underground_model":copy.deepcopy(self.state["underground_model"]),"energy_model":copy.deepcopy(self.state["energy_model"]),"mobility_model":copy.deepcopy(self.state["mobility_model"]),"population_model":copy.deepcopy(self.state["population_model"]),"scenarios":[{"id":key,"label":value["label"]} for key,value in SCENARIOS.items()]}
 
     def simulate(self, scenario: str, intensity: float=1.0, horizon_years: int=0) -> dict[str, Any]:
         if scenario not in SCENARIOS:

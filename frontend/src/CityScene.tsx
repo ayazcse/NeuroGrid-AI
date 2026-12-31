@@ -200,9 +200,13 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
         const carIndex=index*2+lane,car=cars.current[carIndex];
         if(!car)return;
         const prior=(car.userData.distance as number|undefined)??lane*2.4;
-        const speed=5.2*(1-density*.42);
+        const speed=5.2*(1-density*.42),advance=speed*Math.min(delta,.05);
         let next=prior;
-        if(green||prior>route.stopAt+1.1||prior<route.stopAt-1.1)next+=speed*Math.min(delta,.05);
+        const stopPoints=[route.stopAt,route.total-route.stopAt];
+        const crossing=stopPoints.find(stop=>prior<=stop&&prior+advance>=stop);
+        if(green)next+=advance;
+        else if(crossing!==undefined)next=crossing;
+        else if(!stopPoints.some(stop=>Math.abs(prior-stop)<.25))next+=advance;
         if(next>=route.total)next=0;
         car.userData.distance=next;
         let remaining=next,segment=0;

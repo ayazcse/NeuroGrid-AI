@@ -91,7 +91,7 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>))}
   </group>;
 }
-function SmartSceneLabel({position,children,forceVisible=false,maxDistance=24}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
+function SmartSceneLabel({position,children,forceVisible=false,maxDistance=18}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
   const ref=useRef<THREE.Group>(null);
   const {camera}=useThree();
   const world=useMemo(()=>new THREE.Vector3(),[]);
@@ -127,7 +127,7 @@ function Building({ x, z, h, w, d, seed, selected, label, showLabel, forceLabel,
     {style===3&&<mesh position={[0,h+.72,0]} castShadow><boxGeometry args={[w*.72,1.2,d*.72]}/><meshStandardMaterial color="#547b89" metalness={.28} roughness={.3}/></mesh>}
     {style===0&&<mesh position={[w*.2,h+.3,-d*.2]}><cylinderGeometry args={[.12,.14,.42,10]}/><meshStandardMaterial color="#d3d8d4"/></mesh>}
     {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
-    {showLabel&&<SmartSceneLabel position={[0,h+.85,0]} forceVisible={forceLabel} maxDistance={24}>{label.toUpperCase()}</SmartSceneLabel>}
+    {showLabel&&<SmartSceneLabel position={[0,h+.85,0]} forceVisible={forceLabel} maxDistance={18}>{label.toUpperCase()}</SmartSceneLabel>}
   </group>;
 }
 

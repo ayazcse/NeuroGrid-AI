@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+import asyncio
+import logging
 from typing import Literal
 import json
 import math
@@ -23,6 +25,7 @@ from app.storage import (
     upsert_automation_rule, list_automation_rules, evaluate_stored_rules,
     list_automation_alerts, acknowledge_automation_alert,
     enqueue_city_brain_job, get_city_brain_job,
+    remote_city_brain_enabled, remote_city_brain_call,
 )
 
 app = FastAPI(
@@ -181,6 +184,70 @@ class AutomationEvaluateRequest(BaseModel):
 @app.get("/")
 def root():
     return {"service": "NeuroGrid AI", "status": "operational", "mode": "demonstration"}
+
+
+
+
+# A zero-cost worker runs inside the existing Render web service. Jobs remain
+# durable in Supabase while the free web instance is asleep or restarting.
+_city_brain_worker_task: asyncio.Task | None = None
+_city_brain_worker_log = logging.getLogger("neurogrid.city_brain.worker")
+
+
+async def _city_brain_worker_loop() -> None:
+    _city_brain_worker_log.info("Supabase-backed City Brain queue consumer started.")
+    while True:
+        try:
+            claimed = await asyncio.to_thread(remote_city_brain_call, "claim")
+            job = claimed.get("job")
+            if not job:
+                await asyncio.sleep(3)
+                continue
+            request_id = job["request_id"]
+            _city_brain_worker_log.info("Claimed job %s (attempt %s).", request_id, job.get("attempts"))
+            try:
+                await asyncio.to_thread(city_brain.refresh_from_storage)
+                result = await asyncio.to_thread(
+                    city_brain.run, job["command"], job.get("scenario"), request_id
+                )
+                await asyncio.to_thread(
+                    remote_city_brain_call, "finish", job_id=job["id"],
+                    status="completed", result=result
+                )
+            except Exception as exc:
+                attempts = int(job.get("attempts") or 1)
+                status = "failed" if attempts >= 3 else "retry"
+                await asyncio.to_thread(
+                    remote_city_brain_call, "finish", job_id=job["id"],
+                    status=status, error=f"{type(exc).__name__}: {exc}",
+                    retry_delay_seconds=min(60, 2 ** attempts)
+                )
+                _city_brain_worker_log.exception("City Brain job %s failed (%s).", request_id, status)
+        except asyncio.CancelledError:
+            _city_brain_worker_log.info("City Brain queue consumer stopping.")
+            raise
+        except Exception:
+            _city_brain_worker_log.exception("City Brain queue polling failed; retrying.")
+            await asyncio.sleep(8)
+
+
+@app.on_event("startup")
+async def start_city_brain_worker() -> None:
+    global _city_brain_worker_task
+    if remote_city_brain_enabled() and (_city_brain_worker_task is None or _city_brain_worker_task.done()):
+        _city_brain_worker_task = asyncio.create_task(_city_brain_worker_loop())
+
+
+@app.on_event("shutdown")
+async def stop_city_brain_worker() -> None:
+    global _city_brain_worker_task
+    if _city_brain_worker_task and not _city_brain_worker_task.done():
+        _city_brain_worker_task.cancel()
+        try:
+            await _city_brain_worker_task
+        except asyncio.CancelledError:
+            pass
+    _city_brain_worker_task = None
 
 @app.get("/health")
 def health():
@@ -900,12 +967,13 @@ class CityBrainCommandRequest(BaseModel):
 
 @app.get("/api/city-brain")
 def get_city_brain():
-    """Return the current shared simulation state, refreshing durable state when available."""
+    """Return the shared simulation state, refreshing the durable Supabase snapshot."""
     try:
         city_brain.refresh_from_storage()
     except Exception:
         pass
     return city_brain.snapshot()
+
 
 @app.post("/api/city-brain/command")
 def run_city_brain_command(payload: CityBrainCommandRequest):
@@ -915,16 +983,19 @@ def run_city_brain_command(payload: CityBrainCommandRequest):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+
 @app.post("/api/city-brain/jobs", status_code=202)
 def enqueue_city_brain_command(payload: CityBrainCommandRequest):
-    """Queue an idempotent City Brain command for durable background execution."""
-    if not storage_enabled():
-        raise HTTPException(status_code=503, detail="Durable City Brain queue is not configured")
+    """Persist a City Brain job in Supabase Free and let the in-service worker execute it."""
+    if not remote_city_brain_enabled():
+        raise HTTPException(status_code=503, detail="Supabase durable City Brain queue is not configured")
     request_id = payload.request_id or str(uuid.uuid4())
     try:
-        job = enqueue_city_brain_job(request_id=request_id, command=payload.command, scenario=payload.scenario)
+        job = remote_city_brain_call(
+            "enqueue", request_id=request_id, command=payload.command, scenario=payload.scenario
+        )
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="City Brain queue is temporarily unavailable") from exc
+        raise HTTPException(status_code=503, detail="Supabase City Brain queue is temporarily unavailable") from exc
     return {
         "job_id": job["id"],
         "request_id": job["request_id"],
@@ -932,28 +1003,30 @@ def enqueue_city_brain_command(payload: CityBrainCommandRequest):
         "created_at": job["created_at"],
         "status_url": f"/api/city-brain/jobs/{job['request_id']}",
         "data_mode": "synthetic_simulation",
+        "persistence": "supabase_postgresql",
     }
 
 
 @app.get("/api/city-brain/jobs/{request_id}")
 def read_city_brain_job(request_id: str):
-    """Read durable queue status and the completed simulation result."""
-    if not storage_enabled():
-        raise HTTPException(status_code=503, detail="Durable City Brain queue is not configured")
+    """Read durable queue status and completed simulation result."""
+    if not remote_city_brain_enabled():
+        raise HTTPException(status_code=503, detail="Supabase durable City Brain queue is not configured")
     try:
-        job = get_city_brain_job(request_id=request_id)
+        job = remote_city_brain_call("get_job", request_id=request_id).get("job")
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="City Brain queue is temporarily unavailable") from exc
+        raise HTTPException(status_code=503, detail="Supabase City Brain queue is temporarily unavailable") from exc
     if not job:
         raise HTTPException(status_code=404, detail="City Brain job not found")
-    for key in ("created_at", "updated_at", "finished_at"):
-        if job.get(key):
-            job[key] = job[key].isoformat()
     return job
 
 
 @app.get("/api/city-brain/events")
 def get_city_brain_events(limit: int = 30):
+    try:
+        city_brain.refresh_from_storage()
+    except Exception:
+        pass
     snapshot = city_brain.snapshot()
     limit = max(1, min(limit, 120))
     return {"events": snapshot["events"][:limit], "messages": snapshot["messages"][:limit], "revision": snapshot["revision"], "data_mode": "synthetic_simulation"}

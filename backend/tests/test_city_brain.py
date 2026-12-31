@@ -18,6 +18,7 @@ def test_peak_traffic_command_executes_coordinated_actions():
     assert result["scene_effects"]["vehicle_reroutes"] >= 8
     assert result["snapshot"]["revision"] == 1
     assert result["snapshot"]["messages"]
+    assert any(message["from"] == "traffic" and message["to"] == "vehicle" for message in result["snapshot"]["messages"])
 
 
 def test_duplicate_command_is_idempotent():

@@ -885,3 +885,32 @@ def telemetry_history(
     for row in rows:
         row["observed_at"] = row["observed_at"].isoformat()
     return {"count": len(rows), "data": rows, "tenant_id": tenant_id, "data_mode": "persisted"}
+
+
+# NEUROGRID City Brain: auditable multi-agent simulation orchestration.
+from app.city_brain import brain as city_brain
+from pydantic import BaseModel, Field
+
+class CityBrainCommandRequest(BaseModel):
+    command: str = Field(min_length=1, max_length=500)
+    scenario: str | None = Field(default=None, max_length=64)
+    request_id: str | None = Field(default=None, min_length=8, max_length=128)
+
+@app.get("/api/city-brain")
+def get_city_brain():
+    """Return the current shared simulation state, agents, events and messages."""
+    return city_brain.snapshot()
+
+@app.post("/api/city-brain/command")
+def run_city_brain_command(payload: CityBrainCommandRequest):
+    """Execute a deterministic, auditable multi-agent simulation command."""
+    try:
+        return city_brain.run(payload.command, payload.scenario, payload.request_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.get("/api/city-brain/events")
+def get_city_brain_events(limit: int = 30):
+    snapshot = city_brain.snapshot()
+    limit = max(1, min(limit, 120))
+    return {"events": snapshot["events"][:limit], "messages": snapshot["messages"][:limit], "revision": snapshot["revision"], "data_mode": "synthetic_simulation"}

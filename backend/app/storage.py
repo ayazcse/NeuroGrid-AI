@@ -455,3 +455,27 @@ def get_city_brain_job(*, request_id: str) -> dict | None:
     else:
         payload.pop("result_json", None)
     return payload
+
+
+def remote_city_brain_enabled() -> bool:
+    return all(os.getenv(key, "").strip() for key in (
+        "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "NEUROGRID_QUEUE_TOKEN"
+    ))
+
+
+def remote_city_brain_call(action: str, **payload):
+    """Call the secured Supabase Edge Function used by NEUROGRID's free durable queue."""
+    import httpx
+    if not remote_city_brain_enabled():
+        raise RuntimeError("Supabase City Brain queue credentials are not configured")
+    base = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
+    body = {"action": action, "token": os.getenv("NEUROGRID_QUEUE_TOKEN", ""), **payload}
+    response = httpx.post(
+        f"{base}/functions/v1/neurogrid-city-brain-queue",
+        headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json=body,
+        timeout=12.0,
+    )
+    response.raise_for_status()
+    return response.json()

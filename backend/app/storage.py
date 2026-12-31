@@ -102,6 +102,28 @@ def initialize_storage() -> bool:
             ON automation_alerts (tenant_id, status, observed_at DESC)
         """))
         conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS city_brain_jobs (
+                id BIGSERIAL PRIMARY KEY,
+                request_id VARCHAR(128) NOT NULL UNIQUE,
+                command VARCHAR(500) NOT NULL,
+                scenario VARCHAR(64),
+                status VARCHAR(16) NOT NULL DEFAULT 'queued',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                result_json TEXT,
+                error_text TEXT,
+                available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                lease_until TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                finished_at TIMESTAMPTZ,
+                CONSTRAINT ck_city_brain_job_status CHECK (status IN ('queued','running','retry','completed','failed'))
+            )
+        """))
+        conn.execute(text("""
+            CREATE INDEX IF NOT EXISTS ix_city_brain_jobs_claim
+            ON city_brain_jobs (status, available_at, created_at)
+        """))
+        conn.execute(text("""
             CREATE TABLE IF NOT EXISTS city_brain_snapshots (
                 snapshot_id SMALLINT PRIMARY KEY CHECK (snapshot_id = 1),
                 snapshot_json TEXT NOT NULL,
@@ -353,3 +375,83 @@ def load_city_brain_snapshot() -> dict | None:
         return None
     payload = json.loads(row[0])
     return payload if isinstance(payload, dict) else None
+
+
+def enqueue_city_brain_job(*, request_id: str, command: str, scenario: str | None) -> dict:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _engine().begin() as conn:
+        row = conn.execute(text("""
+            INSERT INTO city_brain_jobs (request_id, command, scenario)
+            VALUES (:request_id, :command, :scenario)
+            ON CONFLICT (request_id) DO UPDATE SET request_id = EXCLUDED.request_id
+            RETURNING id, request_id, command, scenario, status, attempts, created_at, updated_at
+        """), {"request_id": request_id, "command": command, "scenario": scenario}).mappings().one()
+        return dict(row)
+
+
+def claim_city_brain_job(*, lease_seconds: int = 300) -> dict | None:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _engine().begin() as conn:
+        row = conn.execute(text("""
+            SELECT id, request_id, command, scenario, attempts
+            FROM city_brain_jobs
+            WHERE ((status IN ('queued','retry') AND available_at <= NOW())
+                OR (status = 'running' AND lease_until < NOW()))
+            ORDER BY created_at ASC
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1
+        """)).mappings().first()
+        if not row:
+            return None
+        updated = conn.execute(text("""
+            UPDATE city_brain_jobs
+            SET status = 'running', attempts = attempts + 1,
+                lease_until = NOW() + (:lease_seconds * INTERVAL '1 second'),
+                updated_at = NOW(), error_text = NULL
+            WHERE id = :job_id
+            RETURNING id, request_id, command, scenario, attempts
+        """), {"job_id": row["id"], "lease_seconds": max(30, min(lease_seconds, 1800))}).mappings().one()
+        return dict(updated)
+
+
+def finish_city_brain_job(*, job_id: int, status: str, result: dict | None = None,
+                          error: str | None = None, retry_delay_seconds: int = 0) -> None:
+    if status not in ("completed", "retry", "failed"):
+        raise ValueError("Invalid job completion status")
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _engine().begin() as conn:
+        conn.execute(text("""
+            UPDATE city_brain_jobs
+            SET status = :status,
+                result_json = COALESCE(:result_json, result_json),
+                error_text = :error,
+                available_at = CASE WHEN :status = 'retry'
+                    THEN NOW() + (:retry_delay * INTERVAL '1 second') ELSE available_at END,
+                lease_until = NULL, updated_at = NOW(),
+                finished_at = CASE WHEN :status IN ('completed','failed') THEN NOW() ELSE NULL END
+            WHERE id = :job_id
+        """), {"job_id": job_id, "status": status,
+               "result_json": json.dumps(result, separators=(",", ":"), default=str) if result is not None else None,
+               "error": error[:1000] if error else None, "retry_delay": max(1, retry_delay_seconds)})
+
+
+def get_city_brain_job(*, request_id: str) -> dict | None:
+    if not initialize_storage():
+        raise RuntimeError("DATABASE_URL is not configured")
+    with _engine().connect() as conn:
+        row = conn.execute(text("""
+            SELECT id, request_id, command, scenario, status, attempts, result_json,
+                   error_text, created_at, updated_at, finished_at
+            FROM city_brain_jobs WHERE request_id = :request_id
+        """), {"request_id": request_id}).mappings().first()
+    if not row:
+        return None
+    payload = dict(row)
+    if payload.get("result_json"):
+        payload["result"] = json.loads(payload.pop("result_json"))
+    else:
+        payload.pop("result_json", None)
+    return payload

@@ -943,6 +943,29 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const showSensors = layers?.sensors ?? true;
   const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
   const [trafficVisible, setTrafficVisible] = useState(true);
+  const [brainState, setBrainState] = useState<any>(null);
+  useEffect(() => {
+    let mounted = true;
+    const refreshBrain = async () => {
+      try {
+        const response = await fetch("https://neurogrid-ai-api.onrender.com/api/city-brain", { headers: { Accept: "application/json" } });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (!mounted) return;
+        const state = payload?.state;
+        if (!state) return;
+        setBrainState(payload);
+        setTrafficDensity(Math.max(.2, Math.min(.95, Number(state.traffic_index || 50) / 100)));
+        setTrafficMode("adaptive");
+        setEmergencyMode(state.emergency_corridor ? "fire" : Number(state.flood_risk || 0) >= 30 ? "flood" : "off");
+        setNightMode(state.lighting_mode === "night_adaptive");
+      } catch { /* Keep the local 3D controls usable while the API is unavailable. */ }
+    };
+    refreshBrain();
+    const interval = window.setInterval(refreshBrain, 5000);
+    return () => { mounted = false; window.clearInterval(interval); };
+  }, []);
+
   const [scene, setScene] = useState<TwinScene>("overview");
   const [nightMode, setNightMode] = useState(false);
   const [trafficMode, setTrafficMode] = useState<TrafficMode>("adaptive");
@@ -991,6 +1014,8 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
       <SceneCamera scene={scene} />
+      {brainState && <Html position={[0,7.2,0]} center distanceFactor={34}><div className="scene-label">CITY BRAIN · REV {brainState.revision} · {brainState.state.active_scenario?.replaceAll("_"," ").toUpperCase()}</div></Html>}
+
       <color attach="background" args={[nightMode ? "#07111e" : "#101a22"]} />
       <fog attach="fog" args={[nightMode ? "#07111e" : "#101a22", 62, 112]} />
       <ambientLight intensity={nightMode ? 0.28 : 0.85} />
@@ -1006,7 +1031,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showGreen && <GreenSpaces />}
       {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={setSelectedBimAsset} />}
       {scene === "bim" && selectedBimAsset && <BIMInterior asset={selectedBimAsset} />}
-      {scene === "environment" && <group>{[-15,-5,5,15].map((x,i)=><mesh key={i} position={[x,4.5,8]}><sphereGeometry args={[1.2+i*.22,16,12]}/><meshBasicMaterial color={i%2?"#d6a75d":"#58a9bd"} transparent opacity={.12} depthWrite={false}/></mesh>)}<Html position={[0,8,8]} center distanceFactor={22}><div className="scene-label">AQI / AIR DISPERSION · ILLUSTRATIVE</div></Html></group>}
+      {scene === "environment" && <group>{[-15,-5,5,15].map((x,i)=><mesh key={i} position={[x,4.5,8]}><sphereGeometry args={[1.2+i*.22,16,12]}/><meshBasicMaterial color={i%2?"#d6a75d":"#58a9bd"} transparent opacity={.12} depthWrite={false}/></mesh>)}<Html position={[0,8,8]} center distanceFactor={22}><div className="scene-label">AQI {brainState ? Math.round(brainState.state.aqi) : "--"} · FLOOD RISK {brainState ? Math.round(brainState.state.flood_risk) : "--"} · SIMULATED</div></Html></group>}
 
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}

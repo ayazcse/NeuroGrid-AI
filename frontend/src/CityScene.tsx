@@ -125,9 +125,9 @@ function MetropolitanDistrictNetwork({districts,showRoads,showGreen}:{districts:
     })}
     {/* Primary radial arterials tie the existing central street grid into the ring. */}
     {[0,16].map((gate)=>roadSegment([ringPoint(gate)[0]*20/100,ringPoint(gate)[1]*20/100],ringPoint(gate),6.4,"radial-"+gate,"#f0d18b"))}
-    {roadSegment(ringPoint(28),[60,-58],4.2,"stadium-access")}
+    {roadSegment(ringPoint(28),[56,-54],4.2,"stadium-access")}
     {roadSegment([-74,22],[-72,30],3.2,"west-lake-access")}
-    {roadSegment([24,-82],[24,-88],3.2,"green-lake-access")}
+    {roadSegment([24,-82],[22,-82],3.2,"green-lake-access")}
     {roadSegment([74,22],[78,34],3.2,"east-pond-access")}
     {districts.map((d,index)=>{
       const angle=Math.atan2(d.z,d.x);
@@ -274,7 +274,7 @@ function CitywideMetroTransit({districts}:{districts:District[]}) {
     train.position.set(x,3.35,z);train.rotation.y=-Math.atan2(line.b[1]-line.a[1],line.b[0]-line.a[0]);
   }));
   const stationPositions=useMemo(()=>districts.map(d=>{
-    const x=d.x+(d.x>=0?18:-18),z=d.z+(d.z>=0?18:-18);
+    const x=d.x+(d.x>=0?-24:24),z=d.z;
     let nearest:{x:number;z:number;distance:number}={x:0,z:0,distance:Infinity};
     lines.forEach(line=>{
       const vx=line.b[0]-line.a[0],vz=line.b[1]-line.a[1],den=vx*vx+vz*vz;
@@ -326,14 +326,14 @@ function CitywideMetroTransit({districts}:{districts:District[]}) {
 }
 
 function MetropolitanAmenities() {
-  const lakes=[{id:"west-lake",x:-72,z:30,rx:12,rz:8,label:"WEST LAKE"},{id:"green-pond",x:24,z:-88,rx:10,rz:7,label:"GREEN DISTRICT LAKE"},{id:"east-pond",x:78,z:34,rx:7,rz:5,label:"EAST RETENTION POND"}];
+  const lakes=[{id:"west-lake",x:-72,z:30,rx:12,rz:8,label:"WEST LAKE"},{id:"green-pond",x:22,z:-82,rx:8,rz:6,label:"GREEN DISTRICT LAKE"},{id:"east-pond",x:78,z:34,rx:7,rz:5,label:"EAST RETENTION POND"}];
   return <group>
     {lakes.map(lake=><group key={lake.id} position={[lake.x,.08,lake.z]}>
       <mesh rotation={[-Math.PI/2,0,0]} scale={[lake.rx,1,lake.rz]}><circleGeometry args={[1,48]}/><meshStandardMaterial color="#347f9a" metalness={.18} roughness={.2} transparent opacity={.92}/></mesh>
       <mesh rotation={[-Math.PI/2,0,0]} scale={[lake.rx+1,1,lake.rz+1]}><ringGeometry args={[.94,1,48]}/><meshStandardMaterial color="#a8b38d" roughness={.9}/></mesh>
       <Html position={[0,1.1,0]} center distanceFactor={38}><div className="scene-label">{lake.label} · WATERBODY</div></Html>
     </group>)}
-    <group position={[60,.1,-58]}>
+    <group position={[56,.1,-54]}>
       <mesh position={[0,.12,0]} scale={[1.45,1,.95]}><cylinderGeometry args={[12,12,.25,48]}/><meshStandardMaterial color="#6b777b"/></mesh>
       <mesh position={[0,.28,0]} scale={[1.35,1,.82]}><cylinderGeometry args={[10.8,10.8,.12,48]}/><meshStandardMaterial color="#b9b6a2"/></mesh>
       <mesh position={[0,.38,0]} scale={[1.2,1,.68]}><cylinderGeometry args={[9.8,9.8,.12,48]}/><meshStandardMaterial color="#347d55"/></mesh>

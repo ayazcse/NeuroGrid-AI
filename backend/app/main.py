@@ -16,11 +16,13 @@ from sklearn.model_selection import train_test_split
 from functools import lru_cache
 import os
 import hmac
+import uuid
 from fastapi import Header
 from app.storage import (
     storage_enabled, initialize_storage, insert_telemetry, insert_telemetry_batch, read_telemetry,
     upsert_automation_rule, list_automation_rules, evaluate_stored_rules,
     list_automation_alerts, acknowledge_automation_alert,
+    enqueue_city_brain_job, get_city_brain_job,
 )
 
 app = FastAPI(
@@ -898,7 +900,11 @@ class CityBrainCommandRequest(BaseModel):
 
 @app.get("/api/city-brain")
 def get_city_brain():
-    """Return the current shared simulation state, agents, events and messages."""
+    """Return the current shared simulation state, refreshing durable state when available."""
+    try:
+        city_brain.refresh_from_storage()
+    except Exception:
+        pass
     return city_brain.snapshot()
 
 @app.post("/api/city-brain/command")
@@ -908,6 +914,43 @@ def run_city_brain_command(payload: CityBrainCommandRequest):
         return city_brain.run(payload.command, payload.scenario, payload.request_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.post("/api/city-brain/jobs", status_code=202)
+def enqueue_city_brain_command(payload: CityBrainCommandRequest):
+    """Queue an idempotent City Brain command for durable background execution."""
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable City Brain queue is not configured")
+    request_id = payload.request_id or str(uuid.uuid4())
+    try:
+        job = enqueue_city_brain_job(request_id=request_id, command=payload.command, scenario=payload.scenario)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="City Brain queue is temporarily unavailable") from exc
+    return {
+        "job_id": job["id"],
+        "request_id": job["request_id"],
+        "status": job["status"],
+        "created_at": job["created_at"],
+        "status_url": f"/api/city-brain/jobs/{job['request_id']}",
+        "data_mode": "synthetic_simulation",
+    }
+
+
+@app.get("/api/city-brain/jobs/{request_id}")
+def read_city_brain_job(request_id: str):
+    """Read durable queue status and the completed simulation result."""
+    if not storage_enabled():
+        raise HTTPException(status_code=503, detail="Durable City Brain queue is not configured")
+    try:
+        job = get_city_brain_job(request_id=request_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="City Brain queue is temporarily unavailable") from exc
+    if not job:
+        raise HTTPException(status_code=404, detail="City Brain job not found")
+    for key in ("created_at", "updated_at", "finished_at"):
+        if job.get(key):
+            job[key] = job[key].isoformat()
+    return job
+
 
 @app.get("/api/city-brain/events")
 def get_city_brain_events(limit: int = 30):

@@ -278,7 +278,7 @@ function signalGreens(x: number, z: number, mode: TrafficMode, elapsed: number, 
   const eastWestDemand = Math.max(0.2, Math.min(0.8, 0.5 + (density - 0.5) * 0.7 + corridorBias));
   const eastWestGreenSeconds = 6 + eastWestDemand * 3;
   const amberSeconds = 1.5;
-  const allRedSeconds = 1.2;
+  const allRedSeconds = 3.5;
   const cycleSeconds = 2 * (eastWestGreenSeconds + amberSeconds) + allRedSeconds;
   const phase = (elapsed + Math.abs(x) * 0.19 + Math.abs(z) * 0.11) % cycleSeconds;
   const ewAmberStart = eastWestGreenSeconds;
@@ -292,7 +292,7 @@ function signalGreens(x: number, z: number, mode: TrafficMode, elapsed: number, 
     northSouth: forcedNS || (mode === "adaptive" && phase >= nsGreenStart && phase < nsAmberStart),
     eastWestAmber: mode === "adaptive" && phase >= ewAmberStart && phase < nsGreenStart,
     northSouthAmber: mode === "adaptive" && phase >= nsAmberStart && phase < allRedStart,
-    pedestrianWalk: mode === "adaptive" && phase >= allRedStart,
+    pedestrianWalk: mode === "adaptive" && phase >= allRedStart,\n    pedestrianProgress: mode === "adaptive" && phase >= allRedStart ? (phase - allRedStart) / allRedSeconds : 0,
     eastWestGreenSeconds,
     northSouthGreenSeconds: eastWestGreenSeconds,
   };
@@ -387,6 +387,28 @@ function TrafficSignals({ mode, emergencyPriority, density }: { mode: TrafficMod
       : null;
     return <TrafficSignal key={x + ":" + z} x={x} z={z} mode={priorityMode ?? mode} density={density} />;
   }))}</group>;
+}
+
+function PedestrianCrossings({ density }: { density: number }) {
+  const people = useRef<(THREE.Group|null)[]>([]);
+  useFrame(state => {
+    const phase = signalGreens(0, 0, "adaptive", state.clock.elapsedTime, density);
+    people.current.forEach((person, i) => {
+      if (!person) return;
+      person.visible = phase.pedestrianWalk;
+      if (phase.pedestrianWalk) {
+        const direction = i < 4 ? 1 : -1;
+        const laneIndex = i % 4;
+        const progress = Math.max(0, Math.min(1, phase.pedestrianProgress));
+        person.position.set(direction * (-1.55 + progress * 3.1), .14, i < 4 ? 1.82 + (laneIndex-1.5)*.16 : -1.82 + (laneIndex-1.5)*.16);
+        person.rotation.y = direction > 0 ? Math.PI/2 : -Math.PI/2;
+      }
+    });
+  });
+  return <group>{Array.from({length:8},(_,i)=><group key={i} ref={el=>{people.current[i]=el;}} visible={false}>
+    <mesh position={[0,.38,0]} castShadow><capsuleGeometry args={[.105,.34,4,8]}/><meshStandardMaterial color={["#d7a16d","#4e8394","#c7c9c2","#a85c4e"][i%4]}/></mesh>
+    <mesh position={[0,.73,0]}><sphereGeometry args={[.105,12,10]}/><meshStandardMaterial color="#bd896a"/></mesh>
+  </group>)}</group>;
 }
 
 function EmergencyAmbulance({ active, path }: { active: boolean; path: GridPoint[] }) {
@@ -869,7 +891,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={setSelectedBimAsset} />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
-      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
+      {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
       <EmergencyOverlay mode={emergencyMode} />
       {emergencyPriority && <EmergencyRouteLine path={emergencyRoute} />}
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />

@@ -45,6 +45,7 @@ SCENARIOS = {
     "pollution": {"label": "Environmental pollution alert", "agents": ["environment", "traffic", "vehicle", "energy", "weather", "planning", "chief"]},
     "night": {"label": "Night-time operations", "agents": ["lighting", "energy", "safety", "traffic", "vehicle", "network", "chief"]},
     "full_optimisation": {"label": "Complete autonomous city optimisation", "agents": [x[0] for x in AGENT_DEFINITIONS]},
+    "infrastructure_health": {"label": "Infrastructure health assessment", "agents": ["building", "maintenance", "planning", "network", "water", "energy", "aerial", "chief"]},
 }
 
 def _now() -> str:
@@ -177,7 +178,7 @@ class CityBrain:
                 return {"duplicate": True, "command_id": command_id, "message": "Duplicate request ignored; no actions repeated.", "snapshot": self.snapshot()}
             self._executed.add(command_id)
             lowered = clean.lower()
-            chosen = scenario or ("full_optimisation" if any(x in lowered for x in ("complete autonomous", "full autonomous", "optimise city", "optimize city", "all agents")) else "peak_traffic" if "traffic" in lowered else "heavy_rain" if "rain" in lowered else "power_shortage" if any(x in lowered for x in ("electric", "power", "consumption")) else "emergency" if any(x in lowered for x in ("emergency", "dispatch", "accident")) else "pollution" if any(x in lowered for x in ("pollution", "aqi", "air quality")) else "normal")
+            chosen = scenario or ("full_optimisation" if any(x in lowered for x in ("complete autonomous", "full autonomous", "all agents")) else "peak_traffic" if "traffic" in lowered else "heavy_rain" if "rain" in lowered else "power_shortage" if any(x in lowered for x in ("electric", "power", "consumption")) else "emergency" if any(x in lowered for x in ("emergency", "dispatch", "accident")) else "pollution" if any(x in lowered for x in ("pollution", "aqi", "air quality")) else "infrastructure_health" if "infrastructure" in lowered else "normal")
             agent_ids = SCENARIOS[chosen]["agents"]
             self._state["active_scenario"] = chosen
             self._state["last_command"] = clean

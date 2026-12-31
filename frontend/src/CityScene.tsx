@@ -161,7 +161,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
     const clockwise=(target-gate+nodeCount)%nodeCount;
     const counter=(gate-target+nodeCount)%nodeCount;
     const direction=clockwise<=counter?1:-1;
-    const outbound:[[number,number],...[number,number][]]=[[ringPoint(gate)[0]*1.42,ringPoint(gate)[1]*1.42],ringPoint(gate)];
+    const outbound:[number,number][]=[[ringPoint(gate)[0]*1.42,ringPoint(gate)[1]*1.42],ringPoint(gate)];
     let cursor=gate;
     while(cursor!==target){cursor=(cursor+direction+nodeCount)%nodeCount;outbound.push(ringPoint(cursor));}
     const anchor=ringPoint(target),elbow:[number,number]=[district.x,anchor[1]];
@@ -170,7 +170,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
     const lengths=full.slice(1).map((p,i)=>Math.hypot(p[0]-full[i][0],p[1]-full[i][1]));
     const connectorLength=Math.hypot(district.x-elbow[0],district.z-elbow[1])+Math.hypot(elbow[0]-anchor[0],elbow[1]-anchor[1]);
     const stopAt=lengths.slice(0,Math.max(1,lengths.length/2|0)).reduce((a,b)=>a+b,0)-connectorLength-3;
-    return {district,points:full,lengths,total:lengths.reduce((a,b)=>a+b,0),stopAt:Math.max(10,stopAt)};
+    return {district,anchor,points:full,lengths,total:lengths.reduce((a,b)=>a+b,0),stopAt:Math.max(10,stopAt)};
   }),[districts]);
   const cars=useRef<(THREE.Group|null)[]>([]);
   const signals=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
@@ -201,7 +201,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
   });
   return <group>
     {routes.map((route,index)=>{
-      const target=route.points[Math.max(1,route.points.length/2|0)];
+      const target=route.anchor;
       return <group key={route.district.id}>
         <group position={[target[0],.08,target[1]]}>
           <mesh position={[0,1.2,0]}><cylinderGeometry args={[.06,.075,2.4,8]}/><meshStandardMaterial color="#354b55"/></mesh>

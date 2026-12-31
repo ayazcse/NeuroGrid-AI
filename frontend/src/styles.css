@@ -654,3 +654,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  .city-mode-tabs button{padding:6px 7px;font-size:8px}
  .city-toolbar-actions button{padding:6px 7px;font-size:8px}
 }
+@media(max-width:650px){
+ .city-emergency-planner{top:106px;left:6px;right:6px!important;bottom:auto!important;width:auto!important;max-height:26%;overflow:auto;padding:8px 10px!important}
+ .city-emergency-planner>div:nth-child(n+4){display:none}
+}

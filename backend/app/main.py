@@ -958,7 +958,58 @@ def telemetry_history(
 
 # NEUROGRID City Brain: auditable multi-agent simulation orchestration.
 from app.city_brain import brain as city_brain
+from app.twin_expansion import TwinExpansionEngine
 from pydantic import BaseModel, Field
+
+class TwinSimulationRequest(BaseModel):
+    scenario: str = Field(min_length=1, max_length=64)
+    intensity: float = Field(default=1.0, ge=0.1, le=2.0)
+    horizon_years: int = Field(default=0, ge=0, le=30)
+
+
+twin_expansion = TwinExpansionEngine(city_brain)
+
+
+@app.get("/api/digital-twin/expansion")
+def get_twin_expansion():
+    """Return the unified synthetic expansion state and measurable model metrics."""
+    try:
+        city_brain.refresh_from_storage()
+        persisted = city_brain.snapshot().get("state", {}).get("expansion_state")
+        if isinstance(persisted, dict):
+            twin_expansion.state = persisted
+    except Exception:
+        pass
+    return twin_expansion.snapshot()
+
+
+@app.post("/api/digital-twin/simulate")
+def simulate_twin_expansion(payload: TwinSimulationRequest):
+    """Run a measurable what-if scenario and coordinate relevant City Brain departments."""
+    brain_scenarios = {
+        "baseline":"normal", "peak_traffic":"peak_traffic", "monsoon_flood":"heavy_rain",
+        "power_failure":"power_shortage", "evacuation":"emergency",
+        "utility_leak":"infrastructure_health", "future_2035":"full_optimisation",
+    }
+    try:
+        city_brain.run(
+            f"Coordinate cross-department digital twin simulation: {payload.scenario}",
+            brain_scenarios.get(payload.scenario, "full_optimisation"),
+        )
+        return {"simulation": twin_expansion.simulate(payload.scenario, payload.intensity, payload.horizon_years),
+                "snapshot": twin_expansion.snapshot(), "city_brain": city_brain.snapshot(),
+                "data_mode":"synthetic_simulation"}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/digital-twin/replay/{revision}")
+def replay_twin_expansion(revision: int):
+    try:
+        return twin_expansion.replay(revision)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
 
 class CityBrainCommandRequest(BaseModel):
     command: str = Field(min_length=1, max_length=500)

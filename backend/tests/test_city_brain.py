@@ -1,0 +1,55 @@
+from app.city_brain import CityBrain, SCENARIOS
+
+
+def test_registers_all_twenty_specialist_agents():
+    brain = CityBrain()
+    snapshot = brain.snapshot()
+    assert snapshot["agent_count"] == 20
+    assert len(snapshot["agents"]) == 20
+    assert len({agent["id"] for agent in snapshot["agents"]}) == 20
+
+
+def test_peak_traffic_command_executes_coordinated_actions():
+    brain = CityBrain()
+    result = brain.run("Optimise peak-hour traffic", scenario="peak_traffic", request_id="traffic-test-0001")
+    assert result["status"] == "completed"
+    assert result["agents_invoked"] == len(SCENARIOS["peak_traffic"]["agents"])
+    assert result["scene_effects"]["signal_plan"] == "adaptive_demand_balanced"
+    assert result["scene_effects"]["vehicle_reroutes"] >= 8
+    assert result["snapshot"]["revision"] == 1
+    assert result["snapshot"]["messages"]
+
+
+def test_duplicate_command_is_idempotent():
+    brain = CityBrain()
+    first = brain.run("Reduce electricity consumption", scenario="power_shortage", request_id="power-test-0001")
+    second = brain.run("Reduce electricity consumption", scenario="power_shortage", request_id="power-test-0001")
+    assert first["status"] == "completed"
+    assert second["duplicate"] is True
+    assert brain.snapshot()["revision"] == 1
+
+
+def test_rain_scenario_changes_shared_flood_state():
+    brain = CityBrain()
+    result = brain.run("Prepare city for heavy rainfall", scenario="heavy_rain", request_id="rain-test-0001")
+    assert result["scene_effects"]["rainfall_mm"] >= 42
+    assert result["scene_effects"]["flood_risk"] > 12
+    assert result["scene_effects"]["signal_plan"] == "rain_safe_extended_clearance"
+
+
+def test_full_optimisation_invokes_every_agent():
+    brain = CityBrain()
+    result = brain.run("Run complete autonomous city optimisation", scenario="full_optimisation", request_id="full-test-0001")
+    assert result["agents_invoked"] == 20
+    assert result["results"][-1]["agent_id"] == "chief"
+    assert all(agent["tasks_completed"] == 1 for agent in brain.snapshot()["agents"])
+
+
+def test_empty_command_is_rejected():
+    brain = CityBrain()
+    try:
+        brain.run("   ")
+    except ValueError as exc:
+        assert "empty" in str(exc).lower()
+    else:
+        raise AssertionError("Expected empty command to be rejected")

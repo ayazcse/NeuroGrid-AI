@@ -979,7 +979,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
   const toggleFullScreen = async () => { try { if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.(); else await document.exitFullscreen?.(); } catch { setFullScreen(false); } };
   return <div ref={shellRef} className="city-canvas city-scene-shell">
-    <div className="twin-controls scene-switcher">{(Object.keys(SCENE_PRESETS) as TwinScene[]).map(key => <button key={key} className={scene===key ? "twin-control active" : "twin-control"} onClick={() => {setScene(key);if(key==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(key==="traffic")setTrafficVisible(true);}}>{SCENE_PRESETS[key].label}</button>)}<button className={nightMode ? "twin-control active" : "twin-control"} onClick={()=>setNightMode(v=>!v)}>{nightMode?"☾ Night":"☀ Day"}</button></div>
+    <div className="twin-controls scene-switcher" style={{top:52,zIndex:12}}>{(Object.keys(SCENE_PRESETS) as TwinScene[]).map(key => <button key={key} className={scene===key ? "twin-control active" : "twin-control"} onClick={() => {setScene(key);if(key==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(key==="traffic")setTrafficVisible(true);}}>{SCENE_PRESETS[key].label}</button>)}<button className={nightMode ? "twin-control active" : "twin-control"} onClick={()=>setNightMode(v=>!v)}>{nightMode?"☾ Night":"☀ Day"}</button></div>
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
@@ -1008,7 +1008,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={setSelectedBimAsset} />}
       {scene === "bim" && selectedBimAsset && <BIMInterior asset={selectedBimAsset} />}
       {scene === "environment" && <group>{[-15,-5,5,15].map((x,i)=><mesh key={i} position={[x,4.5,8]}><sphereGeometry args={[1.2+i*.22,16,12]}/><meshBasicMaterial color={i%2?"#d6a75d":"#58a9bd"} transparent opacity={.12} depthWrite={false}/></mesh>)}<Html position={[0,8,8]} center distanceFactor={22}><div className="scene-label">AQI / AIR DISPERSION · ILLUSTRATIVE</div></Html></group>}
-      {scene === "industrial" && <IndustrialZone />}
+
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
       {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}

@@ -91,7 +91,18 @@ function RoadNetwork({onSelectRoad}:{onSelectRoad:(road:{name:string;direction:s
   </group>))}
   </group>;
 }
-function Building({ x, z, h, w, d, seed, selected, onClick }: { x: number; z: number; h: number; w: number; d: number; seed: number; selected: boolean; onClick: () => void }) {
+function SmartSceneLabel({position,children,forceVisible=false,maxDistance=38}:{position:[number,number,number];children:React.ReactNode;forceVisible?:boolean;maxDistance?:number}) {
+  const ref=useRef<THREE.Group>(null);
+  const {camera}=useThree();
+  const world=useMemo(()=>new THREE.Vector3(),[]);
+  useFrame(()=>{
+    if(!ref.current)return;
+    ref.current.getWorldPosition(world);
+    ref.current.visible=forceVisible||camera.position.distanceTo(world)<=maxDistance;
+  });
+  return <group ref={ref} position={position}><Html center distanceFactor={18} style={{pointerEvents:"none"}}><div className="scene-label">{children}</div></Html></group>;
+}
+function Building({ x, z, h, w, d, seed, selected, label, showLabel, onClick }: { x: number; z: number; h: number; w: number; d: number; seed: number; selected: boolean; label:string; showLabel:boolean; onClick: () => void }) {
   const style=Math.abs(seed)%6;
   const floors=Math.max(1,Math.floor(h/.62));
   const tones=["#b8a18a","#879da4","#c5b79d","#627f89","#a58d78","#718b85"];
@@ -116,6 +127,7 @@ function Building({ x, z, h, w, d, seed, selected, onClick }: { x: number; z: nu
     {style===3&&<mesh position={[0,h+.72,0]} castShadow><boxGeometry args={[w*.72,1.2,d*.72]}/><meshStandardMaterial color="#547b89" metalness={.28} roughness={.3}/></mesh>}
     {style===0&&<mesh position={[w*.2,h+.3,-d*.2]}><cylinderGeometry args={[.12,.14,.42,10]}/><meshStandardMaterial color="#d3d8d4"/></mesh>}
     {selected&&<mesh position={[0,h+.13,0]}><torusGeometry args={[Math.max(w,d)*.72,.025,8,32]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
+    {showLabel&&<SmartSceneLabel position={[0,h+.85,0]} forceVisible={selected} maxDistance={40}>{label.toUpperCase()}</SmartSceneLabel>}
   </group>;
 }
 
@@ -166,7 +178,7 @@ function CivicMonument({ asset, selected, showLabel, onClick }: { asset: BIMAsse
    <mesh position={[0,2.45,0]}><boxGeometry args={[3.1,.22,1.35]}/><meshStandardMaterial color="#9c7952"/></mesh>
   </group>}
   {selected&&<mesh position={[0,.03,0]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[2.75,2.9,48]}/><meshBasicMaterial color="#ffd27a"/></mesh>}
-  {showLabel && <Html position={[0,4.25,0]} center distanceFactor={18} style={{pointerEvents:"none"}}><div className="scene-label">{asset.name.toUpperCase()}</div></Html>}
+  {showLabel && <SmartSceneLabel position={[0,4.25,0]} forceVisible={selected}>{asset.name.toUpperCase()}</SmartSceneLabel>}
  </group>;
 }
 function MosqueCampus({ asset, showLabel, onClick }: { asset: BIMAsset; showLabel: boolean; onClick: () => void }) {
@@ -184,7 +196,7 @@ function MosqueCampus({ asset, showLabel, onClick }: { asset: BIMAsset; showLabe
     <mesh position={[0,1.15,1.94]}><boxGeometry args={[1.05,1.7,.12]}/><meshStandardMaterial color="#34767e"/></mesh>
     {[-2.7,2.7].map(x=><mesh key={x} position={[x,.22,0]}><boxGeometry args={[.1,.3,6.7]}/><meshStandardMaterial color="#8d9c91"/></mesh>)}
     <mesh position={[0,.22,-3.35]}><boxGeometry args={[6.7,.3,.1]}/><meshStandardMaterial color="#8d9c91"/></mesh>
-    {showLabel && <Html position={[0,5.05,0]} center distanceFactor={18}><div className="scene-label">COMMUNITY MOSQUE · DEDICATED PLOT</div></Html>}
+    {showLabel && <SmartSceneLabel position={[0,5.05,0]} forceVisible>{"COMMUNITY MOSQUE · DEDICATED PLOT"}</SmartSceneLabel>}
   </group>;
 }
 
@@ -193,7 +205,7 @@ function BIMPortfolio({ districts, selectedId, onSelect, onInspect, showAllLabel
     const district = districts.reduce((best,d) => Math.hypot(d.x-asset.x,d.z-asset.z)<Math.hypot(best.x-asset.x,best.z-asset.z)?d:best,districts[0]);
     return {...asset, seed: index+401, district};
   }), [districts]);
-  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedAssetId===asset.id || (!selectedAssetId && selectedId===asset.district.id)} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} selected={selectedAssetId===asset.id || (!selectedAssetId && selectedId===asset.district.id)} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
+  return <group>{models.map(asset => asset.category === "Religious" ? <MosqueCampus key={asset.id} asset={asset} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : asset.category === "Monument" ? <CivicMonument key={asset.id} asset={asset} selected={selectedAssetId===asset.id || (!selectedAssetId && selectedId===asset.district.id)} showLabel={showAllLabels || selectedAssetId===asset.id} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} /> : <Building key={asset.id} x={asset.x} z={asset.z} h={asset.h} w={asset.w*1.08} d={asset.d*1.08} seed={asset.seed} label={asset.name} showLabel={showAllLabels || selectedAssetId===asset.id} selected={selectedAssetId===asset.id || (!selectedAssetId && selectedId===asset.district.id)} onClick={() => {onSelect(asset.district.id);onInspect(asset);}} />)}{models.filter(asset=>asset.category!=="Monument").map(asset => <mesh key={asset.id+"-bim-footprint"} position={[asset.x,.012,asset.z]}><boxGeometry args={[asset.w*1.2,.025,asset.d*1.2]}/><meshBasicMaterial color="#48c6d7" transparent opacity={.18}/></mesh>)}</group>;
 }
 
 type EmergencyMode = "off" | "fire" | "flood" | "evacuation" | "crowd" | "road";

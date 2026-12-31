@@ -579,6 +579,9 @@ def test_expansion_simulation_returns_measurable_outcomes_and_timeline():
     assert payload["data_mode"] == "synthetic_simulation"
     assert payload["simulation"]["deltas"]["flood_exposure_pct"] > 0
     assert payload["simulation"]["affected_systems"]
+    assert payload["simulation"]["agents_coordinated"] == 20
+    assert payload["city_brain"]["agent_count"] == 20
+    assert all(agent["tasks_completed"] >= 1 for agent in payload["city_brain"]["agents"])
     assert payload["snapshot"]["timeline"]
 
 

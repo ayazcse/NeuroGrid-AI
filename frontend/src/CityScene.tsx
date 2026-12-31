@@ -930,9 +930,42 @@ type CitySceneProps = {
   heatmap?: boolean;
   onHeatmapChange?: (value: boolean) => void;
   layers?: Partial<LayerVisibility>;
+  expansionLayers?: string[];
 };
 
-export default function CityScene({ districts, selectedId, onSelect, heatmap: controlledHeatmap, onHeatmapChange, layers }: CitySceneProps) {
+function ExpansionInfrastructure({layers}:{layers:string[]}) {
+  const drone = useRef<THREE.Group>(null);
+  useFrame(({clock}) => {
+    if (drone.current) {
+      drone.current.position.set(17 + Math.sin(clock.elapsedTime*.3)*5, 7 + Math.sin(clock.elapsedTime)*.35, -12 + Math.cos(clock.elapsedTime*.3)*4);
+      drone.current.rotation.y = clock.elapsedTime*.3;
+    }
+  });
+  return <group>
+    {layers.includes("underground") && <group>
+      <mesh position={[0,-.72,-8]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.16,.16,35,12]}/><meshStandardMaterial color="#278fc3" metalness={.5} roughness={.3}/></mesh>
+      <mesh position={[0,-.92,-4]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.12,.12,29,12]}/><meshStandardMaterial color="#475d6b" metalness={.35}/></mesh>
+      <mesh position={[0,-1.12,0]} rotation={[0,0,Math.PI/2]}><cylinderGeometry args={[.055,.055,33,10]}/><meshStandardMaterial color="#e2b55b" emissive="#8c5715" emissiveIntensity={.3}/></mesh>
+      <mesh position={[0,-.8,5]}><boxGeometry args={[29,.12,.85]}/><meshStandardMaterial color="#1d3544" transparent opacity={.85}/></mesh>
+      <Html position={[0,-.35,-9]} center distanceFactor={24}><div className="scene-label">WATER · SEWER · POWER · FIBRE · TUNNEL / CONCEPTUAL</div></Html>
+    </group>}
+    {layers.includes("power") && <group position={[23,.1,-15]}>
+      <mesh><boxGeometry args={[3,.75,2.5]}/><meshStandardMaterial color="#9baeb8" metalness={.45}/></mesh>
+      {[ -0.8,0,.8 ].map(x=><mesh key={x} position={[x,1.1,0]}><cylinderGeometry args={[.06,.06,1.5,8]}/><meshStandardMaterial color="#e2b65b"/></mesh>)}
+      <mesh position={[-8,.25,8]} rotation={[-.45,0,0]}><boxGeometry args={[4,.12,2.4]}/><meshStandardMaterial color="#247b9a" metalness={.6}/></mesh>
+      <Html position={[0,2.2,0]} center distanceFactor={22}><div className="scene-label">SUBSTATION · SOLAR · BATTERY / SIMULATED</div></Html>
+    </group>}
+    {layers.includes("mobility") && <group>
+      {[-1,1].map((x,i)=><group key={i} position={[22+i*3,.1,15]}><mesh><boxGeometry args={[1.4,.7,2.2]}/><meshStandardMaterial color="#2b9db3"/></mesh><mesh position={[0,.42,0]}><boxGeometry args={[1.55,.12,2.35]}/><meshStandardMaterial color="#a6b8c2"/></mesh></group>)}
+      {[-8,-5,-2,1,4].map(x=><mesh key={x} position={[x,.55,22]}><boxGeometry args={[1.6,1.1,.09]}/><meshStandardMaterial color="#29485b"/></mesh>)}
+      <Html position={[15,2,18]} center distanceFactor={24}><div className="scene-label">BUS · PARKING · EV CHARGING</div></Html>
+    </group>}
+    {layers.includes("aerial") && <group ref={drone}><mesh><boxGeometry args={[.9,.2,.55]}/><meshStandardMaterial color="#e9f5f7" metalness={.4}/></mesh>{[-.55,.55].flatMap(x=>[-.32,.32].map(z=><mesh key={x+":"+z} position={[x,.02,z]}><cylinderGeometry args={[.045,.045,.06,8]}/><meshStandardMaterial color="#4bd6e9" emissive="#1d9eaf"/></mesh>))}</group>}
+    {layers.includes("disaster") && <mesh position={[-16,.035,12]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[5,32]}/><meshBasicMaterial color="#e15c55" transparent opacity={.19}/></mesh>}
+  </group>;
+}
+
+export default function CityScene({ districts, selectedId, onSelect, heatmap: controlledHeatmap, onHeatmapChange, layers, expansionLayers = [] }: CitySceneProps) {
   const [localHeatmap, setLocalHeatmap] = useState(false);
   const heatmap = controlledHeatmap ?? localHeatmap;
   const setHeatmap = (value: boolean) => onHeatmapChange ? onHeatmapChange(value) : setLocalHeatmap(value);
@@ -1034,6 +1067,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <directionalLight position={[18, 28, 12]} intensity={nightMode ? .42 : 2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
       <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
+      {expansionLayers.length > 0 && <ExpansionInfrastructure layers={expansionLayers} />}
       {showRoads && <RoadNetwork />}\n      <HospitalNode />
       <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}\n      {/* Central park is rendered in the dedicated park parcel, not over the central road junction. */}\n      {showRoads && <MetroTransit />}

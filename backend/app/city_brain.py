@@ -36,6 +36,29 @@ AGENT_DEFINITIONS = [
     ("chief", "Chief AI City Brain Agent", "Prioritise cross-domain tasks and resolve agent coordination", ["all_agent_reports"], ["orchestration_plan", "conflict_resolution"]),
 ]
 
+AGENT_COLLABORATORS = {
+    "traffic": ["vehicle", "transit", "emergency"],
+    "vehicle": ["traffic", "logistics"],
+    "transit": ["traffic", "safety"],
+    "emergency": ["safety", "healthcare", "traffic", "aerial"],
+    "safety": ["emergency", "healthcare"],
+    "energy": ["building", "lighting", "healthcare"],
+    "water": ["flood", "maintenance"],
+    "waste": ["logistics", "planning"],
+    "weather": ["flood", "environment", "aerial"],
+    "flood": ["water", "traffic", "emergency", "safety"],
+    "environment": ["traffic", "energy", "planning"],
+    "lighting": ["energy", "safety"],
+    "building": ["energy", "maintenance"],
+    "maintenance": ["planning", "traffic", "building"],
+    "aerial": ["emergency", "flood", "safety"],
+    "healthcare": ["emergency", "energy", "safety"],
+    "logistics": ["vehicle", "transit", "waste"],
+    "planning": ["maintenance", "environment", "network"],
+    "network": ["energy", "healthcare", "building"],
+    "chief": [],
+}
+
 SCENARIOS = {
     "normal": {"label": "Normal city operations", "agents": ["traffic", "vehicle", "transit", "energy", "water", "waste", "weather", "environment", "lighting", "building", "maintenance", "network", "chief"]},
     "peak_traffic": {"label": "Peak-hour traffic", "agents": ["traffic", "vehicle", "transit", "emergency", "safety", "logistics", "chief"]},
@@ -218,6 +241,9 @@ class CityBrain:
                     self._message(key, "chief", "agent_report", {"scenario": chosen, "command_id": command_id})
                 try:
                     results.append(self._execute_agent(key, command_id, lowered))
+                    for target in AGENT_COLLABORATORS.get(key, []):
+                        if target in agent_ids:
+                            self._message(key, target, "shared_state_update", {"scenario": chosen, "command_id": command_id, "state_revision": self._state["revision"] + 1})
                     if key != "chief":
                         self._message("chief", key, "coordination_ack", {"command_id": command_id, "accepted": True})
                 except Exception as exc:

@@ -25,7 +25,7 @@ function OSMFeatures({ elements }: { elements: OSMElement[] }) {
       shape.closePath();
       const levels = Number(el.tags["building:levels"] || 3);
       const heightMeters = Math.max(3, Math.min(65, Number.parseFloat(el.tags.height || "") || levels * 3.2));
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: heightMeters * GEO_SCALE * 2.5, bevelEnabled: false, curveSegments: 2 });
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: heightMeters * GEO_SCALE * 7.0, bevelEnabled: false, curveSegments: 2 });
       geometry.rotateX(-Math.PI / 2);
       geometry.computeVertexNormals();
       const edges = new THREE.EdgesGeometry(geometry, 28);

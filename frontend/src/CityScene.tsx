@@ -293,7 +293,7 @@ function CitywideMetroTransit({districts}:{districts:District[]}) {
   const trains=useRef<(THREE.Group|null)[]>([]);
   const stations=useMemo(()=>districts.map(d=>{
     const angle=d.id==="central"?-Math.PI/2:Math.atan2(d.z,d.x);
-    const stationRadius=Math.hypot(d.x,d.z)+29;
+    const stationRadius=Math.min(88,Math.hypot(d.x,d.z)+29);
     const x=Math.cos(angle)*stationRadius,z=Math.sin(angle)*stationRadius;
     return {district:d,angle,x,z,loopX:Math.cos(angle)*radius,loopZ:Math.sin(angle)*radius};
   }),[districts]);

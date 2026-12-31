@@ -680,7 +680,7 @@ function MetroTransit() {
   return <group>
     <mesh position={[0,2.9,-10]} castShadow receiveShadow><boxGeometry args={[50,.34,2.1]}/><meshStandardMaterial color="#536875" metalness={0.42} roughness={0.48}/></mesh>
     {[-.72,.72].map(z=><mesh key={z} position={[0,3.1,-10+z]}><boxGeometry args={[50,.08,.12]}/><meshStandardMaterial color="#b8c6c9" metalness={0.75} roughness={0.25}/></mesh>)}
-    {Array.from({length:17},(_,i)=><group key={i} position={[-23+i*2.85,0,-10]}><mesh position={[0,1.43,0]}><cylinderGeometry args={[.22,.32,2.85,10]}/><meshStandardMaterial color="#6f858e" roughness:.7/></mesh><mesh position={[0,2.88,0]}><boxGeometry args={[.85,.12,2.5]}/><meshStandardMaterial color="#778d93"/></mesh></group>)}
+    {Array.from({length:17},(_,i)=><group key={i} position={[-23+i*2.85,0,-10]}><mesh position={[0,1.43,0]}><cylinderGeometry args={[.22,.32,2.85,10]}/><meshStandardMaterial color="#6f858e" roughness={0.7}/></mesh><mesh position={[0,2.88,0]}><boxGeometry args={[.85,.12,2.5]}/><meshStandardMaterial color="#778d93"/></mesh></group>)}
     <group position={[0,3.12,-10]}>
       <mesh><boxGeometry args={[8,.2,4.2]}/><meshStandardMaterial color="#526b78" metalness={0.3}/></mesh>
       <mesh position={[0,.52,0]}><boxGeometry args={[7.5,.82,3.7]}/><meshPhysicalMaterial color="#6c9ca8" transparent opacity={0.52} roughness={0.18} metalness={0.2}/></mesh>

@@ -19,7 +19,7 @@ The hosted experience is a demonstration environment; telemetry and model traini
 ## Advanced 3D / GIS layer
 - Clean, planned street grid with selectable building/home assets, a school campus, mosque, Hindu temple, church, two parks, a pond, trees, sidewalks, lighting and street furniture. Animated demo activity includes passenger cars, delivery trucks, cyclists, diverse residents and schoolchildren in uniforms. People are illustrative 3D figures; appearance is not used to infer religious identity.
 - Full-screen 3D inspection mode with orbit/zoom controls, selectable buildings, homes, school, parks, pond, vehicles, bicycles and pedestrians. Selecting an asset opens a contextual detail panel; all asset metrics and moving entities are illustrative demo values, not live municipal telemetry.
-- Toggleable OpenStreetMap context layer: fetches building footprints and selected road classes for an approximately 850 m sample area around the configured sample centre (default: New Delhi). District air-quality and water-stress overlays use illustrative district reference values, not live sensor readings.
+- Toggleable OpenStreetMap context layer: fetches building footprints and selected road classes for an approximately 850 m sample area around the configured sample centre (default: Alpha II, Greater Noida). District air-quality and water-stress overlays use illustrative district reference values, not live sensor readings.
 - OSM building heights use `height` / `building:levels` tags when present, with a documented visual fallback.
 - Geographic coordinates are projected into the local 3D scene for visualization.
 - OSM is an external community data source and requires network access. The scene falls back to its synthetic demo city if the service is unavailable.
@@ -71,7 +71,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Set `VITE_API_URL=http://localhost:8000` in `frontend/.env` if needed. Set `VITE_CITY_LAT` and `VITE_CITY_LON` to change the geographic sample centre (default: New Delhi, 28.6139, 77.2090).
+Set `VITE_API_URL=http://localhost:8000` in `frontend/.env` if needed. Set `VITE_CITY_LAT` and `VITE_CITY_LON` to change the geographic sample centre (default: Alpha II, Greater Noida, 28.4780, 77.5175).
 
 ## Data integrity
 The default experience uses generated demonstration telemetry. It is not connected to a live municipal control system and must not be represented as real-time city infrastructure data. Replace the demo adapters with verified city/IoT sources before operational use.

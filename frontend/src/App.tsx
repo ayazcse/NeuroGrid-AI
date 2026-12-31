@@ -6,10 +6,16 @@ const CityBrainWorkspace = lazy(() => import("./CityBrainWorkspace"));
 const TwinExpansionWorkspace = lazy(() => import("./TwinExpansionWorkspace"));
 
 const districts = [
-  { id: "central", name: "Central District", risk: 3, color: "#29b9d5", x: -7, z: -5, traffic: 72, air: 38, energy: 81, water: 64 },
-  { id: "north", name: "North Quarter", risk: 2, color: "#29b9d5", x: 5, z: -7, traffic: 48, air: 29, energy: 67, water: 73 },
-  { id: "east", name: "East Innovation", risk: 4, color: "#e4ad55", x: 8, z: 5, traffic: 86, air: 61, energy: 92, water: 58 },
-  { id: "west", name: "West Residential", risk: 1, color: "#29b9d5", x: -7, z: 7, traffic: 34, air: 25, energy: 54, water: 69 }
+  { id: "central", name: "Central Business District", risk: 3, color: "#29b9d5", x: -7, z: -5, traffic: 72, air: 38, energy: 81, water: 64 },
+  { id: "north", name: "North Residential Quarter", risk: 2, color: "#29b9d5", x: 5, z: -7, traffic: 48, air: 29, energy: 67, water: 73 },
+  { id: "east", name: "East Innovation & Technology", risk: 4, color: "#e4ad55", x: 8, z: 5, traffic: 86, air: 61, energy: 92, water: 58 },
+  { id: "west", name: "West Residential Quarter", risk: 1, color: "#29b9d5", x: -7, z: 7, traffic: 34, air: 25, energy: 54, water: 69 },
+  { id: "south", name: "South Commercial District", risk: 3, color: "#d4a75f", x: 5, z: 17, traffic: 67, air: 42, energy: 76, water: 62 },
+  { id: "civic", name: "Civic & Government District", risk: 2, color: "#29b9d5", x: -17, z: -10, traffic: 41, air: 31, energy: 63, water: 71 },
+  { id: "health", name: "Healthcare District", risk: 2, color: "#29b9d5", x: 18, z: 10, traffic: 59, air: 34, energy: 88, water: 79 },
+  { id: "education", name: "Education & Research District", risk: 1, color: "#29b9d5", x: -10, z: 20, traffic: 38, air: 24, energy: 61, water: 74 },
+  { id: "industrial", name: "Industrial & Logistics District", risk: 4, color: "#e4ad55", x: 28, z: -16, traffic: 81, air: 68, energy: 94, water: 49 },
+  { id: "green", name: "Green & Recreation District", risk: 1, color: "#29b9d5", x: 15, z: -18, traffic: 26, air: 18, energy: 39, water: 86 }
 ];
 const trend = Array.from({ length: 24 }, (_, i) => ({ time: String(i).padStart(2, "0") + ":00", traffic: 34 + Math.sin(i / 3) * 18 + (i > 7 && i < 11 ? 27 : 0) + (i > 16 && i < 20 ? 22 : 0), energy: 48 + Math.cos(i / 4) * 12 + (i > 17 ? 16 : 0), pollution: 22 + Math.sin(i / 5) * 9 + (i > 7 && i < 12 ? 12 : 0) }));
 const format = (n: number) => Math.round(n).toLocaleString("en-IN");

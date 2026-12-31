@@ -986,11 +986,7 @@ def get_twin_expansion():
 @app.post("/api/digital-twin/simulate")
 def simulate_twin_expansion(payload: TwinSimulationRequest):
     """Run a measurable what-if scenario and coordinate relevant City Brain departments."""
-    brain_scenarios = {
-        "baseline":"normal", "peak_traffic":"peak_traffic", "monsoon_flood":"heavy_rain",
-        "power_failure":"power_shortage", "evacuation":"emergency",
-        "utility_leak":"infrastructure_health", "future_2035":"full_optimisation",
-    }
+    brain_scenarios = {key: "digital_twin_orchestration" for key in ("baseline", "peak_traffic", "monsoon_flood", "power_failure", "evacuation", "utility_leak", "future_2035")}
     try:
         city_brain.run(
             f"Coordinate cross-department digital twin simulation: {payload.scenario}",

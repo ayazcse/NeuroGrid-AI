@@ -7,7 +7,7 @@ import OSMContext from "./OSMContext";
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
 type TwinScene = "overview" | "street" | "bim" | "traffic" | "emergency" | "environment" | "industrial" | "aviation";
 const SCENE_PRESETS: Record<TwinScene, { position: [number,number,number]; target: [number,number,number]; label: string }> = {
-  overview: { position:[82,92,82], target:[8,0,-8], label:"Metropolitan overview" },
+  overview: { position:[100,110,100], target:[0,0,0], label:"Metropolitan overview" },
   street: { position:[2.5,4.2,8.5], target:[0,0,0], label:"Street level" },
   bim: { position:[25,19,24], target:[20,4,10], label:"BIM explorer" },
   traffic: { position:[0,52,66], target:[8,0,-8], label:"Traffic operations" },
@@ -29,7 +29,7 @@ function SceneCamera({ scene, focusAsset, controlsRef }: { scene: TwinScene; foc
   return null;
 }
 function IndustrialZone() {
-  return <group position={[28,.08,-16]}>
+  return <group position={[75,.08,-41]} scale={0.62}>
     <mesh position={[0,.08,0]}><boxGeometry args={[17,.16,12]}/><meshStandardMaterial color="#56666a"/></mesh>
     <mesh position={[-4,2.2,0]} castShadow receiveShadow><boxGeometry args={[7,4.2,7]}/><meshStandardMaterial color="#75858a" metalness={.22} roughness={.65}/></mesh>
     <mesh position={[-4,4.35,0]}><boxGeometry args={[7.3,.22,7.3]}/><meshStandardMaterial color="#3e5058"/></mesh>
@@ -140,6 +140,7 @@ function MetropolitanDistrictNetwork({districts}:{districts:District[]}) {
         {roadSegment([d.x-22,d.z+14],[d.x+22,d.z+14],2.8,d.id+"-local-grid-s")}
         {roadSegment([d.x-14,d.z-22],[d.x-14,d.z+22],2.8,d.id+"-local-grid-w")}
         {roadSegment([d.x+14,d.z-22],[d.x+14,d.z+22],2.8,d.id+"-local-grid-e")}
+        {d.id==="health"&&roadSegment([d.x+8,d.z+14],[d.x+8,d.z+10],2.6,"health-hospital-access")}
         <mesh position={[d.x,.085,d.z]} rotation={[-Math.PI/2,0,0]}><ringGeometry args={[16.1,16.22,48]}/><meshBasicMaterial color={d.color} transparent opacity={.62}/></mesh>
         {offsets.map(([ox,oz],i)=>{
           const h=industrial?5+(i%2)*2:green?4+(i%2)*2:health?8+(i%2)*5:education?6+(i%2)*4:commercial?12+(i%2)*7:7+(i%3)*3;
@@ -290,6 +291,7 @@ const BIM_ASSETS: BIMAsset[] = (() => {
     {id:"green",name:"Green Recreation",x:38,z:-68,category:"Recreation"}
   ];
   zones.forEach((zone,zoneIndex)=>{
+    if(zone.id==="industrial") return; // The dedicated industrial campus below occupies this service parcel.
     [[-8,-8],[8,-8],[-8,8],[8,8]].forEach(([ox,oz],i)=>{
       const industrial=zone.id==="industrial";
       const green=zone.id==="green";
@@ -715,7 +717,7 @@ function HelicopterAndHelipad() {
 }
 
 function HospitalNode() {
-  return <group position={[20,.08,10]}>
+  return <group position={[52,.08,46]}>
     <mesh position={[0,.95,0]} castShadow><boxGeometry args={[4.2,1.9,3.2]}/><meshStandardMaterial color="#e4e9e8" roughness={.72}/></mesh>
     <mesh position={[0,2.02,0]}><boxGeometry args={[4.35,.18,3.35]}/><meshStandardMaterial color="#66818b"/></mesh>
     <mesh position={[0,1.15,1.62]}><boxGeometry args={[.72,.9,.06]}/><meshStandardMaterial color="#b9dce1"/></mesh>

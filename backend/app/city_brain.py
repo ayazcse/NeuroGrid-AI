@@ -12,7 +12,7 @@ import re
 import uuid
 from time import perf_counter
 
-from app.storage import load_city_brain_snapshot, save_city_brain_snapshot, storage_enabled
+from app.storage import (load_city_brain_snapshot, save_city_brain_snapshot, storage_enabled, remote_city_brain_enabled, remote_city_brain_call)
 
 AGENT_DEFINITIONS = [
     ("traffic", "Traffic Management Agent", "Detect congestion and coordinate signal plans", ["traffic_index"], ["signal_plan", "traffic_reroute"]),
@@ -110,7 +110,21 @@ class CityBrain:
         self._executed_order: list[str] = []
         self._persistence_status = "memory_only"
         try:
-            if storage_enabled():
+            if remote_city_brain_enabled():
+                persisted = remote_city_brain_call("load_snapshot").get("snapshot")
+                self._persistence_status = "supabase_postgresql"
+                if persisted:
+                    self._state = persisted.get("state", self._state)
+                    restored_agents = persisted.get("agents", [])
+                    if len(restored_agents) == 20:
+                        self._agents = {agent["id"]: agent for agent in restored_agents}
+                    self._events = persisted.get("events", [])[:120]
+                    self._messages = persisted.get("messages", [])[:120]
+                    self._executed_order = persisted.get("executed_commands", [])[-1000:]
+                    self._executed = set(self._executed_order)
+                else:
+                    self._record("system", "City Brain initialised", "All 20 specialist agents registered; Supabase PostgreSQL persistence enabled; simulation mode only.", "success")
+            elif storage_enabled():
                 persisted = load_city_brain_snapshot()
                 self._persistence_status = "postgresql"
                 if persisted:
@@ -125,10 +139,10 @@ class CityBrain:
                 else:
                     self._record("system", "City Brain initialised", "All 20 specialist agents registered; PostgreSQL persistence enabled; simulation mode only.", "success")
             else:
-                self._record("system", "City Brain initialised", "All 20 specialist agents registered; memory-only simulation mode.", "success")
+                self._record("system", "City Brain initialised", "All 20 specialist agents registered; memory-only simulation mode.", "info")
         except Exception:
             self._persistence_status = "memory_only_storage_error"
-            self._record("system", "City Brain initialised", "PostgreSQL unavailable; using volatile in-memory simulation state.", "warning")
+            self._record("system", "City Brain initialised", "Durable storage unavailable; using volatile in-memory simulation state.", "warning")
 
     def _record(self, source: str, title: str, detail: str, severity: str = "info", target: str | None = None) -> None:
         self._events.insert(0, {"id": str(uuid.uuid4()), "timestamp": _now(), "source": source, "target": target, "title": title, "detail": detail, "severity": severity, "data_mode": "synthetic_simulation"})
@@ -140,9 +154,13 @@ class CityBrain:
 
     def _persist(self) -> None:
         try:
-            if storage_enabled():
+            payload = self.snapshot()
+            if remote_city_brain_enabled():
+                remote_city_brain_call("save_snapshot", snapshot=payload)
+                self._persistence_status = "supabase_postgresql"
+            elif storage_enabled():
                 self._persistence_status = "postgresql"
-                save_city_brain_snapshot(self.snapshot())
+                save_city_brain_snapshot(payload)
         except Exception:
             self._persistence_status = "memory_only_storage_error"
 
@@ -153,9 +171,14 @@ class CityBrain:
 
     def refresh_from_storage(self) -> bool:
         """Refresh this process from the latest durable snapshot before worker execution."""
-        if not storage_enabled():
+        if remote_city_brain_enabled():
+            persisted = remote_city_brain_call("load_snapshot").get("snapshot")
+            persistence_label = "supabase_postgresql"
+        elif storage_enabled():
+            persisted = load_city_brain_snapshot()
+            persistence_label = "postgresql"
+        else:
             return False
-        persisted = load_city_brain_snapshot()
         if not persisted:
             return False
         with self._lock:
@@ -167,7 +190,7 @@ class CityBrain:
             self._messages = persisted.get("messages", [])[:120]
             self._executed_order = persisted.get("executed_commands", [])[-1000:]
             self._executed = set(self._executed_order)
-            self._persistence_status = "postgresql"
+            self._persistence_status = persistence_label
         return True
 
     def _execute_agent(self, key: str, command_id: str, context: str) -> dict[str, Any]:

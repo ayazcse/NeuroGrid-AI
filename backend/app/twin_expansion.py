@@ -58,8 +58,8 @@ class TwinExpansionEngine:
             "scenario_history":[], "timeline":[], "last_outcome":None,
             "building_model":{"buildings":12,"floors":58,"rooms":246,"systems":["HVAC","lifts","fire safety","water","electricity"]},
             "underground_model":{"water_km":4.8,"sewer_km":3.6,"storm_drain_km":2.9,"electric_km":5.2,"fibre_km":3.1,"tunnel_km":1.2},
-            "energy_model":{"generation_mw":3.8,"peak_demand_mw":5.4,"battery_mwh":8.0,"substations":3,"feeders":12},
-            "mobility_model":{"metro_stations":2,"rail_nodes":1,"bus_stops":14,"parking_bays":420,"ev_chargers":36},
+            "energy_model":{"generation_mw":3.8,"solar_generation_mw":2.1,"grid_import_mw":1.7,"peak_demand_mw":5.4,"battery_mwh":8.0,"battery_soc_pct":72.0,"distribution_loss_pct":6.8,"substations":3,"feeders":12,"outage_feeders":0},
+            "mobility_model":{"metro_stations":2,"rail_nodes":1,"metro_headway_min":7.5,"rail_nodes":1,"bus_stops":14,"active_bus_fleet":18,"parking_bays":420,"parking_occupancy_pct":64.0,"ev_chargers":36,"available_ev_chargers":29},
             "population_model":{"residents":18500,"peak_commuters":6200,"pedestrians_active":740,"model":"agent-based synthetic flows"},
             "provenance":"synthetic_simulation"
         }
@@ -98,6 +98,15 @@ class TwinExpansionEngine:
             m["accessibility_index"]=clamp(m["accessibility_index"] + (4 if scenario=="baseline" else -traffic*.04-rain*.03))
             m["economic_productivity_index"]=clamp(m["economic_productivity_index"] + growth*.12 - traffic*.10 - failure*.08)
             m["carbon_intensity_kg_mwh"]=clamp(m["carbon_intensity_kg_mwh"] - (18 if scenario=="future_2035" else 0) + failure*.15,0,1200)
+            energy=self.state["energy_model"]
+            energy["outage_feeders"] = min(energy["feeders"], round(failure/12)) if scenario=="power_failure" else 0
+            energy["battery_soc_pct"] = clamp(energy["battery_soc_pct"] - failure*.55 + (4 if scenario=="baseline" else 0))
+            energy["distribution_loss_pct"] = clamp(energy["distribution_loss_pct"] + failure*.035 - (0.4 if scenario=="baseline" else 0),0,25)
+            energy["solar_generation_mw"] = round(2.1 + (0.08*horizon_years if scenario=="future_2035" else 0),2)
+            energy["grid_import_mw"] = round(max(0,energy["peak_demand_mw"]-energy["solar_generation_mw"]-energy["battery_mwh"]*energy["battery_soc_pct"]/1000),2)
+            mobility=self.state["mobility_model"]
+            mobility["parking_occupancy_pct"] = clamp(mobility["parking_occupancy_pct"] + traffic*.22 - (10 if scenario=="evacuation" else 0))
+            mobility["available_ev_chargers"] = max(0,mobility["ev_chargers"]-round(failure/8))
             affected=["simulation","coordination","time"]
             if traffic: affected += ["mobility","population"]
             if rain: affected += ["underground","weather","disaster"]

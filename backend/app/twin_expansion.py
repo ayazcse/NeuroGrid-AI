@@ -59,7 +59,7 @@ class TwinExpansionEngine:
             "building_model":{"buildings":12,"floors":58,"rooms":246,"systems":["HVAC","lifts","fire safety","water","electricity"]},
             "underground_model":{"water_km":4.8,"sewer_km":3.6,"storm_drain_km":2.9,"electric_km":5.2,"fibre_km":3.1,"tunnel_km":1.2},
             "energy_model":{"generation_mw":3.8,"solar_generation_mw":2.1,"grid_import_mw":1.7,"peak_demand_mw":5.4,"battery_mwh":8.0,"battery_soc_pct":72.0,"distribution_loss_pct":6.8,"substations":3,"feeders":12,"outage_feeders":0},
-            "mobility_model":{"metro_stations":2,"rail_nodes":1,"metro_headway_min":7.5,"rail_nodes":1,"bus_stops":14,"active_bus_fleet":18,"parking_bays":420,"parking_occupancy_pct":64.0,"ev_chargers":36,"available_ev_chargers":29},
+            "mobility_model":{"metro_stations":2,"rail_nodes":1,"metro_headway_min":7.5,"bus_stops":14,"active_bus_fleet":18,"parking_bays":420,"parking_occupancy_pct":64.0,"ev_chargers":36,"available_ev_chargers":29},
             "population_model":{"residents":18500,"peak_commuters":6200,"pedestrians_active":740,"model":"agent-based synthetic flows"},
             "provenance":"synthetic_simulation"
         }

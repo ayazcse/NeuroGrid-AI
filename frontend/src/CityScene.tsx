@@ -166,11 +166,12 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
     while(cursor!==target){cursor=(cursor+direction+nodeCount)%nodeCount;outbound.push(ringPoint(cursor));}
     const anchor=ringPoint(target),elbow:[number,number]=[district.x,anchor[1]];
     outbound.push(elbow,[district.x,district.z]);
-    const full=[...outbound,...outbound.slice(0,-1).reverse()];
+    const cleaned=outbound.filter((point,i)=>i===0||Math.hypot(point[0]-outbound[i-1][0],point[1]-outbound[i-1][1])>.1);
+    const full=[...cleaned,...cleaned.slice(0,-1).reverse()];
     const lengths=full.slice(1).map((p,i)=>Math.hypot(p[0]-full[i][0],p[1]-full[i][1]));
     const connectorLength=Math.hypot(district.x-elbow[0],district.z-elbow[1])+Math.hypot(elbow[0]-anchor[0],elbow[1]-anchor[1]);
     const stopAt=lengths.slice(0,Math.max(1,lengths.length/2|0)).reduce((a,b)=>a+b,0)-connectorLength-3;
-    return {district,anchor,points:full,lengths,total:lengths.reduce((a,b)=>a+b,0),stopAt:Math.max(10,stopAt)};
+    return {district,anchor,points:full,lengths,total:lengths.reduce((a,b)=>a+b,0),stopAt:Math.max(10,stopAt),valid:full.length>=4&&lengths.every(length=>length>.1)};
   }),[districts]);
   const cars=useRef<(THREE.Group|null)[]>([]);
   const signals=useRef<(THREE.MeshBasicMaterial|null)[]>([]);
@@ -215,7 +216,7 @@ function MetropolitanTraffic({districts,density}:{districts:District[];density:n
         </group>)}
       </group>;
     })}
-    <Html position={[0,5,0]} center distanceFactor={70}><div className="scene-label">ROUTE VALIDATION · {routes.length}/{districts.length} DISTRICTS · 4/4 HIGHWAY GATES · RING ROAD CONNECTED · SIMULATED ENTRY / EXIT</div></Html>
+    <Html position={[0,5,0]} center distanceFactor={70}><div className="scene-label">ROUTE VALIDATION · {routes.filter(route=>route.valid).length}/{districts.length} VALID DISTRICT ROUTES · 4/4 HIGHWAY GATES · 32-NODE RING · SIMULATED ENTRY / EXIT</div></Html>
   </group>;
 }
 
@@ -272,24 +273,36 @@ function Building({ x, z, h, w, d, seed, selected, label, showLabel, forceLabel,
 type BIMAsset = { id: string; name: string; category: string; x: number; z: number; w: number; d: number; h: number };
 const BIM_ASSETS: BIMAsset[] = (() => {
   const items: BIMAsset[] = [];
-  const xs = [-19,-14,-9,-4,4,9,14,19], zs = [-18,-12,-6,6,12,18];
-  xs.forEach((x,ix) => zs.forEach((z,iz) => {
-    if ([4,9].includes(Math.abs(x)) && [6,12].includes(Math.abs(z))) return;
-    const w = (ix+iz)%3===0 ? 3 : 2.4;
-    const d = (ix*2+iz)%2===0 ? 3.2 : 2.6;
-    const h = [7.5,10.5,13.5,16.5][(ix+iz)%4];
-    items.push({id:`res-${ix}-${iz}`,name:`Residential / Mixed-use Block ${ix+1}-${iz+1}`,category:"Residential",x,z,w,d,h});
-  }));
-  [-16,-12,-8,8,12,16].forEach((x,i)=>items.push({id:`shop-${i}`,name:`Alpha II Market Shop ${i+1}`,category:"Commercial",x,z:2.9,w:2,d:1.5,h:3.6}));
+  const zones=[
+    {id:"central",name:"CBD",x:0,z:0,category:"Commercial"},
+    {id:"north",name:"North Residential",x:0,z:-52,category:"Residential"},
+    {id:"east",name:"East Technology",x:52,z:0,category:"Commercial"},
+    {id:"west",name:"West Residential",x:-52,z:0,category:"Residential"},
+    {id:"south",name:"South Commercial",x:0,z:52,category:"Commercial"},
+    {id:"civic",name:"Civic Government",x:-38,z:-38,category:"Public"},
+    {id:"health",name:"Healthcare Campus",x:44,z:38,category:"Healthcare"},
+    {id:"education",name:"Education Campus",x:-44,z:42,category:"Education"},
+    {id:"industrial",name:"Industrial Logistics",x:68,z:-34,category:"Industrial"},
+    {id:"green",name:"Green Recreation",x:38,z:-68,category:"Recreation"}
+  ];
+  zones.forEach((zone,zoneIndex)=>{
+    [[-12,-12],[12,-12],[-12,12],[12,12]].forEach(([ox,oz],i)=>{
+      const industrial=zone.id==="industrial";
+      const green=zone.id==="green";
+      const h=industrial?5.5+(i%2)*1.5:green?4.5+(i%2):zone.id==="central"||zone.id==="east"?16+(i%3)*5:7.5+(i%3)*2.5;
+      items.push({id:`zone-${zone.id}-${i}`,name:`${zone.name} Block ${i+1}`,category:zone.category,x:zone.x+ox,z:zone.z+oz,w:industrial?6:green?5:4.2+(i%2)*.5,d:industrial?5.5:green?4.8:4.2,h});
+    });
+  });
+  [-12,-8,-4,4,8,12].forEach((x,i)=>items.push({id:`shop-${i}`,name:`South Commercial Retail ${i+1}`,category:"Commercial",x,z:62,w:2.2,d:1.7,h:4.2}));
   items.push(
-    {id:"hospital",name:"NeuroGrid Community Hospital",category:"Healthcare",x:20,z:10,w:5.5,d:5,h:8},
-    {id:"school",name:"Alpha II Public School",category:"Education",x:-10,z:20,w:6,d:4.5,h:6.5},
-    {id:"mosque",name:"Community Mosque",category:"Religious",x:-20,z:-10,w:4,d:4,h:7},
-    {id:"community",name:"Community Centre",category:"Public",x:10,z:-20,w:4.5,d:3.8,h:5},
-    {id:"bus",name:"Transit / Bus Shelter",category:"Transport",x:0,z:20,w:3.8,d:1.5,h:2.8},
-    {id:"water",name:"Utility / Water Tank",category:"Utilities",x:20,z:-10,w:2.4,d:2.4,h:5},
-    {id:"fire",name:"Fire & Emergency Station",category:"Emergency",x:-20,z:10,w:4.5,d:3.8,h:5},
-    {id:"ops",name:"District Operations Hub",category:"Operations",x:0,z:-20,w:4,d:3.5,h:5.5},
+    {id:"hospital",name:"NeuroGrid Metropolitan Hospital",category:"Healthcare",x:44,z:38,w:8,d:7,h:13},
+    {id:"school",name:"NEUROGRID University & Research Campus",category:"Education",x:-44,z:42,w:8,d:7,h:9},
+    {id:"mosque",name:"Community Mosque",category:"Religious",x:-52,z:0,w:4,d:4,h:7},
+    {id:"community",name:"Civic Government Centre",category:"Public",x:-38,z:-38,w:5,d:4.5,h:8},
+    {id:"bus",name:"Central Transit Interchange",category:"Transport",x:0,z:18,w:5,d:2.5,h:3.2},
+    {id:"water",name:"Industrial Utility & Water Plant",category:"Utilities",x:68,z:-48,w:4,d:4,h:6},
+    {id:"fire",name:"Healthcare Emergency Station",category:"Emergency",x:34,z:38,w:5,d:4,h:5.5},
+    {id:"ops",name:"Metropolitan Operations Hub",category:"Operations",x:0,z:-18,w:4.5,d:4,h:7},
     {id:"monument-arch",name:"Central Memorial Arch",category:"Monument",x:-5,z:5,w:5.4,d:5.1,h:4.2},
     {id:"monument-dome",name:"Civic Heritage Pavilion",category:"Monument",x:5,z:5,w:5.4,d:5.1,h:4.2},
     {id:"monument-clock",name:"Central Clock Tower",category:"Monument",x:-5,z:-5,w:5.4,d:5.1,h:4.2},

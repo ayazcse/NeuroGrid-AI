@@ -287,6 +287,9 @@ class CityBrain:
             self._state["active_scenario"] = chosen
             self._state["emergency_corridor"] = chosen in ("emergency", "road_accident", "urban_flood") or any(term in lowered for term in ("flood", "evacuation", "emergency", "accident"))
             self._state["vehicle_reroutes_active"] = chosen in ("peak_traffic", "heavy_rain", "urban_flood", "emergency", "road_accident") or any(term in lowered for term in ("traffic", "rain", "flood", "evacuation", "road failure"))
+            if chosen == "digital_twin_orchestration" and "monsoon_flood" not in lowered:
+                self._state["rainfall_mm"] = 0.0
+                self._state["flood_risk"] = 12.0
             if chosen == "normal":
                 self._state["lighting_mode"] = "day_adaptive"
             self._state["last_command"] = clean

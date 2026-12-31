@@ -22,7 +22,6 @@ function SceneCamera({ scene }: { scene: TwinScene }) {
     const preset = SCENE_PRESETS[scene];
     camera.position.set(...preset.position);
     camera.lookAt(...preset.target);
-    camera.updateProjectionMatrix();
   }, [camera, scene]);
   return null;
 }

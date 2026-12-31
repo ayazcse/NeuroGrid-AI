@@ -85,3 +85,30 @@ def test_snapshot_tracks_command_ids_for_restart_idempotency():
     brain.run("Optimise city traffic", request_id="restart-safe-command-001")
     snapshot = brain.snapshot()
     assert "restart-safe-command-001" in snapshot["executed_commands"]
+
+
+def test_expansion_engine_measures_cross_system_scenario_and_replays():
+    from app.twin_expansion import TwinExpansionEngine
+    brain = CityBrain()
+    engine = TwinExpansionEngine(brain)
+    result = engine.simulate("monsoon_flood", intensity=1.2, horizon_years=0)
+    assert result["data_mode"] == "synthetic_simulation"
+    assert "underground" in result["affected_systems"]
+    assert "disaster" in result["affected_systems"]
+    assert result["deltas"]["flood_exposure_pct"] > 0
+    assert result["agents_coordinated"] >= 5
+    frame = engine.replay(1)
+    assert frame["scenario"] == "monsoon_flood"
+    assert brain.snapshot()["state"]["expansion_state"]["revision"] == 1
+
+
+def test_expansion_engine_rejects_invalid_scenario_and_bounds():
+    from app.twin_expansion import TwinExpansionEngine
+    engine = TwinExpansionEngine(CityBrain())
+    import pytest
+    with pytest.raises(ValueError):
+        engine.simulate("not-a-scenario")
+    with pytest.raises(ValueError):
+        engine.simulate("baseline", intensity=2.5)
+    with pytest.raises(ValueError):
+        engine.simulate("future_2035", horizon_years=31)

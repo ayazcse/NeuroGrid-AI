@@ -10,6 +10,7 @@ from threading import RLock
 from typing import Any
 import re
 import uuid
+from time import perf_counter
 
 from app.storage import load_city_brain_snapshot, save_city_brain_snapshot, storage_enabled
 
@@ -148,6 +149,7 @@ class CityBrain:
             return {"platform": "NEUROGRID CITY BRAIN", "mode": "synthetic_simulation", "persistence": self._persistence_status, "updated_at": self._state["updated_at"], "revision": self._state["revision"], "city_health_score": round(max(0, min(100, 100 - self._state["traffic_index"]*.18 - self._state["aqi"]*.12 - self._state["flood_risk"]*.16 + self._state["network_health"]*.18)), 1), "state": dict(self._state), "agents": agents, "agent_count": len(agents), "active_agents": sum(a["status"] in ("thinking", "executing") for a in agents), "events": self._events[:30], "messages": self._messages[:30], "scenarios": [{"id": k, "label": v["label"]} for k,v in SCENARIOS.items()]}
 
     def _execute_agent(self, key: str, command_id: str, context: str) -> dict[str, Any]:
+        started = perf_counter()
         agent = self._agents[key]
         agent["status"] = "thinking"
         agent["last_seen"] = _now()
@@ -214,6 +216,7 @@ class CityBrain:
         agent["status"] = "executing"
         agent["tasks_completed"] += 1
         agent["last_action"] = {"command_id": command_id, "actions": actions, "detail": detail, "at": _now()}
+        agent["performance_ms"] = round((perf_counter() - started) * 1000, 3)
         agent["status"] = "idle"
         self._record(agent["name"], actions[0], detail, "success")
         return {"agent_id": key, "agent": agent["name"], "status": "completed", "actions": actions, "detail": detail}
@@ -239,6 +242,7 @@ class CityBrain:
             for key in agent_ids:
                 if key != "chief":
                     self._message(key, "chief", "agent_report", {"scenario": chosen, "command_id": command_id})
+                task_started = perf_counter()
                 try:
                     results.append(self._execute_agent(key, command_id, lowered))
                     for target in AGENT_COLLABORATORS.get(key, []):
@@ -250,6 +254,7 @@ class CityBrain:
                     agent = self._agents[key]
                     agent["status"] = "error"
                     agent["errors"] += 1
+                    agent["performance_ms"] = round((perf_counter() - task_started) * 1000, 3) if "task_started" in locals() else 0.0
                     agent["last_seen"] = _now()
                     self._record(agent["name"], "Agent task failed", str(exc)[:240], "critical")
                     results.append({"agent_id": key, "agent": agent["name"], "status": "failed", "actions": [], "detail": "Task failed safely; orchestration continued."})

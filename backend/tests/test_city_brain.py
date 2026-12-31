@@ -78,3 +78,10 @@ def test_agent_failure_does_not_abort_other_agents():
     assert result["status"] == "completed_with_errors"
     assert any(item["status"] == "failed" for item in result["results"])
     assert result["snapshot"]["revision"] == 1
+
+
+def test_snapshot_tracks_command_ids_for_restart_idempotency():
+    brain = CityBrain()
+    brain.run("Optimise city traffic", request_id="restart-safe-command-001")
+    snapshot = brain.snapshot()
+    assert "restart-safe-command-001" in snapshot["executed_commands"]

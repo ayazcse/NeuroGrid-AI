@@ -159,7 +159,8 @@ function buildCityRoadGraph(districts:District[]):CityRoadGraph {
   const add=(id:string,p:[number,number])=>{nodes.set(id,p);if(!edges.has(id))edges.set(id,[]);};
   const link=(a:string,b:string)=>{if(!nodes.has(a)||!nodes.has(b))return;edges.get(a)!.push(b);edges.get(b)!.push(a);};
   const radius=100,count=32,ring=(i:number):[number,number]=>[Math.cos(i/count*Math.PI*2)*radius,Math.sin(i/count*Math.PI*2)*radius];
-  for(let i=0;i<count;i++){add("ring:"+i,ring(i));link("ring:"+i,"ring:"+((i+1)%count));}
+  for(let i=0;i<count;i++)add("ring:"+i,ring(i));
+  for(let i=0;i<count;i++)link("ring:"+i,"ring:"+((i+1)%count));
   add("ENTRY",[ring(0)[0]*1.42,ring(0)[1]*1.42]);add("EXIT",[ring(16)[0]*1.42,ring(16)[1]*1.42]);
   link("ENTRY","ring:0");link("EXIT","ring:16");
   const offsets=[-28,-14,14,28];

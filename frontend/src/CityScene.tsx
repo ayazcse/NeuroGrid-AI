@@ -26,12 +26,12 @@ function RoadNetwork() {
     {p===0&&<><mesh position={[0,.078,0]}><boxGeometry args={[48,.012,.035]}/><meshBasicMaterial color="#e4c77c"/></mesh><mesh position={[0,.078,0]}><boxGeometry args={[.035,.012,48]}/><meshBasicMaterial color="#e4c77c"/></mesh></>}
   </group>})}
   {roads.flatMap(x=>roads.map(z=><group key={x+":"+z} position={[x,.088,z]}>
-    {/* Four full-width zebra crossings at every junction, set back from the conflict box. */}
-    {[-1,1].flatMap(side=>Array.from({length:9},(_,i)=><mesh key={"h"+side+"-"+i} position={[-1.12+i*.28,0,side*1.82]}><boxGeometry args={[.17,.018,.72]}/><meshBasicMaterial color="#f7f5ec"/></mesh>))}
-    {[-1,1].flatMap(side=>Array.from({length:9},(_,i)=><mesh key={"v"+side+"-"+i} position={[side*1.82,0,-1.12+i*.28]}><boxGeometry args={[.72,.018,.17]}/><meshBasicMaterial color="#f7f5ec"/></mesh>))}
-    {/* Stop bars before the zebra crossing. */}
-    {[-1,1].map(side=><mesh key={"stop-h"+side} position={[0,0,side*2.28]}><boxGeometry args={[2.5,.02,.12]}/><meshBasicMaterial color="#f4f0df"/></mesh>)}
-    {[-1,1].map(side=><mesh key={"stop-v"+side} position={[side*2.28,0,0]}><boxGeometry args={[.12,.02,2.5]}/><meshBasicMaterial color="#f4f0df"/></mesh>)}
+    {/* Horizontal-road crossings: bars span the carriageway and repeat along traffic direction. */}
+    {[-1,1].flatMap(side=>Array.from({length:9},(_,i)=><mesh key={"h"+side+"-"+i} position={[side*1.82,0,-1.12+i*.28]}><boxGeometry args={[.72,.018,.17]}/><meshBasicMaterial color="#f7f5ec"/></mesh>))}
+    {/* Vertical-road crossings. */}
+    {[-1,1].flatMap(side=>Array.from({length:9},(_,i)=><mesh key={"v"+side+"-"+i} position={[-1.12+i*.28,0,side*1.82]}><boxGeometry args={[.17,.018,.72]}/><meshBasicMaterial color="#f7f5ec"/></mesh>))}
+    {[-1,1].map(side=><mesh key={"stop-h"+side} position={[side*2.28,0,0]}><boxGeometry args={[.12,.02,2.5]}/><meshBasicMaterial color="#f4f0df"/></mesh>)}
+    {[-1,1].map(side=><mesh key={"stop-v"+side} position={[0,0,side*2.28]}><boxGeometry args={[2.5,.02,.12]}/><meshBasicMaterial color="#f4f0df"/></mesh>)}
   </group>))}
   </group>;
 }

@@ -558,3 +558,30 @@ def test_durable_city_brain_queue_is_explicitly_unavailable_without_database():
         })
         assert response.status_code == 503
         assert "not configured" in response.json()["detail"].lower()
+
+
+def test_expansion_snapshot_exposes_fifteen_simulated_systems():
+    response = client.get("/api/digital-twin/expansion")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["mode"] == "synthetic_simulation"
+    assert len(payload["systems"]) == 15
+    assert payload["underground_model"]["water_km"] > 0
+    assert payload["building_model"]["rooms"] > 0
+
+
+def test_expansion_simulation_returns_measurable_outcomes_and_timeline():
+    response = client.post("/api/digital-twin/simulate", json={
+        "scenario": "monsoon_flood", "intensity": 1.0, "horizon_years": 0
+    })
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data_mode"] == "synthetic_simulation"
+    assert payload["simulation"]["deltas"]["flood_exposure_pct"] > 0
+    assert payload["simulation"]["affected_systems"]
+    assert payload["snapshot"]["timeline"]
+
+
+def test_expansion_rejects_unknown_scenario():
+    response = client.post("/api/digital-twin/simulate", json={"scenario": "unknown"})
+    assert response.status_code == 422

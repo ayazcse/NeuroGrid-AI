@@ -1,10 +1,62 @@
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Html, Stars, ContactShadows } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import OSMContext from "./OSMContext";
 
 type District = { id: string; name: string; risk: number; color: string; x: number; z: number; traffic?: number; air?: number; energy?: number; water?: number };
+type TwinScene = "overview" | "street" | "bim" | "traffic" | "emergency" | "environment" | "industrial" | "aviation";
+const SCENE_PRESETS: Record<TwinScene, { position: [number,number,number]; target: [number,number,number]; label: string }> = {
+  overview: { position:[25,27,28], target:[0,0,0], label:"City overview" },
+  street: { position:[2.5,4.2,8.5], target:[0,0,0], label:"Street level" },
+  bim: { position:[25,19,24], target:[20,4,10], label:"BIM explorer" },
+  traffic: { position:[0,23,27], target:[0,0,0], label:"Traffic operations" },
+  emergency: { position:[26,24,24], target:[5,0,5], label:"Emergency response" },
+  environment: { position:[29,33,27], target:[0,0,0], label:"Environment" },
+  industrial: { position:[39,19,-28], target:[28,2,-16], label:"Industrial zone" },
+  aviation: { position:[0,39,36], target:[0,0,0], label:"Aviation" }
+};
+function SceneCamera({ scene }: { scene: TwinScene }) {
+  const { camera } = useThree();
+  useEffect(() => {
+    const preset = SCENE_PRESETS[scene];
+    camera.position.set(...preset.position);
+    camera.lookAt(...preset.target);
+    camera.updateProjectionMatrix();
+  }, [camera, scene]);
+  return null;
+}
+function IndustrialZone() {
+  return <group position={[28,.08,-16]}>
+    <mesh position={[0,.08,0]}><boxGeometry args={[17,.16,12]}/><meshStandardMaterial color="#56666a"/></mesh>
+    <mesh position={[-4,2.2,0]} castShadow receiveShadow><boxGeometry args={[7,4.2,7]}/><meshStandardMaterial color="#75858a" metalness={.22} roughness={.65}/></mesh>
+    <mesh position={[-4,4.35,0]}><boxGeometry args={[7.3,.22,7.3]}/><meshStandardMaterial color="#3e5058"/></mesh>
+    {Array.from({length:4},(_,i)=><mesh key={"window"+i} position={[-6.55+i*1.7,2.65,3.53]}><boxGeometry args={[.95,1.15,.04]}/><meshPhysicalMaterial color="#67b8c7" transparent opacity={.62} roughness={.18}/></mesh>)}
+    <mesh position={[4,1.55,-2.5]} castShadow><boxGeometry args={[5,3.1,5]}/><meshStandardMaterial color="#9a7957" roughness={.8}/></mesh>
+    <mesh position={[4,3.15,-2.5]}><boxGeometry args={[5.2,.2,5.2]}/><meshStandardMaterial color="#455b65"/></mesh>
+    {[-1.5,0,1.5].map((x,i)=><group key={"machine"+i} position={[-4+x,0,4.1]}>
+      <mesh position={[0,.65,0]} castShadow><boxGeometry args={[.9,1.3,.8]}/><meshStandardMaterial color="#d39a4e" metalness={.3}/></mesh>
+      <mesh position={[0,1.38,0]}><cylinderGeometry args={[.22,.22,.18,12]}/><meshStandardMaterial color="#263b45" metalness={.65}/></mesh>
+      <mesh position={[0,.15,0]}><boxGeometry args={[1.1,.18,1]}/><meshStandardMaterial color="#344b55"/></mesh>
+    </group>)}
+    <mesh position={[0,1.1,-5.4]}><boxGeometry args={[13,2.2,.18]}/><meshStandardMaterial color="#d4b36e"/></mesh>
+    <Html position={[0,5.1,0]} center distanceFactor={22}><div className="scene-label">NEUROGRID · INDUSTRIAL & LOGISTICS PARK</div></Html>
+    <Html position={[-4,3.4,3.7]} center distanceFactor={18}><div className="scene-label">ASSEMBLY LINE · SIMULATED</div></Html>
+  </group>;
+}
+function BIMInterior({ asset }: { asset: BIMAsset }) {
+  const floors = Math.max(2,Math.min(5,Math.round(asset.h/3.2)));
+  return <group position={[asset.x,asset.h+.45,asset.z]}>
+    {Array.from({length:floors},(_,i)=><group key={i} position={[0,i*.82,0]}>
+      <mesh><boxGeometry args={[asset.w*.95,.055,asset.d*.95]}/><meshStandardMaterial color="#55c6d5" transparent opacity={.48} metalness={.2}/></mesh>
+      <mesh position={[0,.25,0]}><boxGeometry args={[asset.w*.42,.5,.055]}/><meshStandardMaterial color="#e1d4b8"/></mesh>
+      <mesh position={[-asset.w*.22,.25,0]}><boxGeometry args={[.055,.5,asset.d*.82]}/><meshStandardMaterial color="#d8e4e6"/></mesh>
+      <mesh position={[asset.w*.28,.25,-asset.d*.25]}><boxGeometry args={[.22,.5,.22]}/><meshStandardMaterial color="#d4a45e" metalness={.4}/></mesh>
+    </group>)}
+    <mesh position={[0,floors*.41,0]}><boxGeometry args={[.5,floors*.82,.5]}/><meshBasicMaterial color="#2aaac0" wireframe/></mesh>
+    <Html position={[0,floors*.82+.45,0]} center distanceFactor={17}><div className="scene-label">BIM CUTAWAY · {floors} LEVELS · ROOMS & CORE</div></Html>
+  </group>;
+}
 
 const roadMaterial = new THREE.MeshStandardMaterial({ color: "#263541", roughness: 0.94 });
 const sidewalkMaterial = new THREE.MeshStandardMaterial({ color: "#82939a", roughness: 0.92 });
@@ -892,6 +944,8 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   const showSensors = layers?.sensors ?? true;
   const overlayMode: "risk" | "air" | "water" = layers?.air ? "air" : layers?.flood ? "water" : "risk";
   const [trafficVisible, setTrafficVisible] = useState(true);
+  const [scene, setScene] = useState<TwinScene>("overview");
+  const [nightMode, setNightMode] = useState(false);
   const [trafficMode, setTrafficMode] = useState<TrafficMode>("adaptive");
   const [trafficDensity, setTrafficDensity] = useState(0.55);
   const [emergencyMode, setEmergencyMode] = useState<EmergencyMode>("off");
@@ -925,6 +979,7 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
   useEffect(() => { const sync = () => setFullScreen(Boolean(document.fullscreenElement)); document.addEventListener("fullscreenchange", sync); return () => document.removeEventListener("fullscreenchange", sync); }, []);
   const toggleFullScreen = async () => { try { if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.(); else await document.exitFullscreen?.(); } catch { setFullScreen(false); } };
   return <div ref={shellRef} className="city-canvas city-scene-shell">
+    <div className="twin-controls scene-switcher">{(Object.keys(SCENE_PRESETS) as TwinScene[]).map(key => <button key={key} className={scene===key ? "twin-control active" : "twin-control"} onClick={() => {setScene(key);if(key==="emergency"&&emergencyMode==="off")setEmergencyMode("fire");if(key==="traffic")setTrafficVisible(true);}}>{SCENE_PRESETS[key].label}</button>)}<button className={nightMode ? "twin-control active" : "twin-control"} onClick={()=>setNightMode(v=>!v)}>{nightMode?"☾ Night":"☀ Day"}</button></div>
     <div className="twin-controls">
       <button className={heatmap ? "twin-control active" : "twin-control"} onClick={() => setHeatmap(!heatmap)}>◈ Risk heatmap</button>
       <button className={trafficVisible ? "twin-control active" : "twin-control"} onClick={() => setTrafficVisible(v => !v)}>↗ Traffic {trafficVisible ? "LIVE" : "OFF"}</button>
@@ -936,19 +991,24 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <button className="twin-control fullscreen-toggle" onClick={toggleFullScreen}>{fullScreen ? "↙ Exit full screen" : "⛶ Full screen"}</button>
     </div>
     <Canvas camera={{ position: [25, 27, 28], fov: 36 }} shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}>
-      <color attach="background" args={["#101a22"]} />
-      <fog attach="fog" args={["#101a22", 62, 112]} />
-      <ambientLight intensity={0.85} />
-      <hemisphereLight args={["#d5e7ed", "#24352f", 1.1]} />
-      <directionalLight position={[18, 28, 12]} intensity={2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
-      <pointLight position={[-14, 12, -12]} intensity={48} color="#5bbbd2" distance={48} />
+      <SceneCamera scene={scene} />
+      <color attach="background" args={[nightMode ? "#07111e" : "#101a22"]} />
+      <fog attach="fog" args={[nightMode ? "#07111e" : "#101a22", 62, 112]} />
+      <ambientLight intensity={nightMode ? 0.28 : 0.85} />
+      <hemisphereLight args={nightMode ? ["#263c62", "#101b22", .62] : ["#d5e7ed", "#24352f", 1.1]} />
+      <directionalLight position={[18, 28, 12]} intensity={nightMode ? .42 : 2.15} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.00015} />
+      <pointLight position={[-14, 12, -12]} intensity={nightMode ? 20 : 48} color="#5bbbd2" distance={48} />
       <Terrain />
-      {showRoads && <RoadNetwork />}\n      <HospitalNode />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
+      {showRoads && <RoadNetwork />}\n      <HospitalNode />
+      <IndustrialZone />\n      <HelicopterAndHelipad />\n      <CrowdIncident active={emergencyMode === "crowd"} />\n      <RoadDamageOverlay active={emergencyMode === "road"} />\n      <WaterloggingOverlay active={emergencyMode === "flood"} />
       {showRoads && <WaterwayAndBridge />}\n      {/* Central park is rendered in the dedicated park parcel, not over the central road junction. */}\n      {showRoads && <MetroTransit />}
       <AlphaTwoStreetCharacter />
       {showRoads && <StreetFurniture />}
       {showGreen && <GreenSpaces />}
       {showBuildings && <BIMPortfolio districts={districts} selectedId={selectedId} onSelect={onSelect} onInspect={setSelectedBimAsset} />}
+      {scene === "bim" && selectedBimAsset && <BIMInterior asset={selectedBimAsset} />}
+      {scene === "environment" && <group>{[-15,-5,5,15].map((x,i)=><mesh key={i} position={[x,4.5,8]}><sphereGeometry args={[1.2+i*.22,16,12]}/><meshBasicMaterial color={i%2?"#d6a75d":"#58a9bd"} transparent opacity={.12} depthWrite={false}/></mesh>)}<Html position={[0,8,8]} center distanceFactor={22}><div className="scene-label">AQI / AIR DISPERSION · ILLUSTRATIVE</div></Html></group>}
+      {scene === "industrial" && <IndustrialZone />}
       {showDistricts && <DistrictOverlays districts={districts} selectedId={selectedId} onSelect={onSelect} mode={overlayMode} />}
       {showSensors && <SensorNetwork districts={districts} />}
       {trafficVisible && <><TrafficSignals mode={trafficMode} emergencyPriority={emergencyPriority} density={trafficDensity} /><PedestrianCrossings density={trafficDensity} /><TrafficFleet mode={trafficMode} density={trafficDensity}  incidentMode={emergencyMode} /><EmergencyAmbulance active={emergencyPriority} path={emergencyRoute} /></>}
@@ -957,11 +1017,12 @@ export default function CityScene({ districts, selectedId, onSelect, heatmap: co
       <SelectableCityAssets onInspect={setAsset} selectedId={asset?.id ?? ""} />
       {trafficVisible && <><AnimatedPeopleAndCycles /><DeliveryTrucks /><SchoolStudents /></>}
       {osmVisible && <OSMContext enabled={osmVisible} />}
-      <ContactShadows position={[0, -0.08, 0]} opacity={0.32} scale={55} blur={2.5} far={15} />
+      {nightMode && <Stars radius={75} depth={35} count={900} factor={3} saturation={0} fade speed={.25} />}
+      <ContactShadows position={[0, -0.08, 0]} opacity={nightMode ? .2 : .32} scale={55} blur={2.5} far={15} />
       <OrbitControls makeDefault enableDamping dampingFactor={0.075} minDistance={8} maxDistance={62} maxPolarAngle={Math.PI / 2.04} />
     </Canvas>
     <EmergencyPlannerPanel mode={emergencyMode} path={emergencyRoute} predictedTraffic={predictedTraffic} forecastStatus={forecastStatus} />
     {selectedBimAsset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">IFC4 BIM · {selectedBimAsset.category.toUpperCase()}</span><h3>{selectedBimAsset.name}</h3><p>MODEL ELEMENT · {selectedBimAsset.id.toUpperCase()}</p></div><button aria-label="Close BIM details" onClick={() => setSelectedBimAsset(null)}>×</button></div><div className="asset-detail-status"><i /> BIM MASSING MODEL</div><div className="asset-detail-metrics"><div><span>Height</span><b>{selectedBimAsset.h.toFixed(1)} m</b></div><div><span>Footprint</span><b>{(selectedBimAsset.w*selectedBimAsset.d).toFixed(1)} m²</b></div><div><span>Floors (est.)</span><b>{Math.max(1,Math.round(selectedBimAsset.h/3.2))}</b></div></div></div>}{asset && <div className="city-asset-details"><div className="asset-detail-head"><div><span className="asset-detail-kicker">{asset.category.toUpperCase()}</span><h3>{asset.name}</h3><p>URBAN ASSET · {asset.id.toUpperCase()}</p></div><button aria-label="Close asset details" onClick={() => setAsset(null)}>×</button></div><div className="asset-detail-status"><i />{asset.status}</div><p className="asset-detail-description">{asset.description}</p><div className="asset-detail-metrics">{asset.metrics.map(([label,value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div></div>}
-    <div className="scene-legend"><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
+    <div className="scene-legend"><span><i className="dot cyan" /> {SCENE_PRESETS[scene].label}</span><span>{nightMode ? "Night lighting" : "Day lighting"}</span><span><i className="dot cyan" /> Buildings & roads</span><span><i className="dot amber" /> Selected district</span><span><i className="dot" style={{ background: "#53d4a7" }} /> Animated traffic</span><span>Drag to orbit · Scroll to zoom · Select an asset</span></div>
   </div>;
 }

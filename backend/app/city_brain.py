@@ -72,6 +72,7 @@ SCENARIOS = {
     "night": {"label": "Night-time operations", "agents": ["lighting", "energy", "safety", "traffic", "vehicle", "network", "chief"]},
     "full_optimisation": {"label": "Complete autonomous city optimisation", "agents": [x[0] for x in AGENT_DEFINITIONS]},
     "infrastructure_health": {"label": "Infrastructure health assessment", "agents": ["building", "maintenance", "planning", "network", "water", "energy", "aerial", "chief"]},
+    "digital_twin_orchestration": {"label": "Cross-department digital twin orchestration", "agents": [x[0] for x in AGENT_DEFINITIONS]},
 }
 
 def _now() -> str:

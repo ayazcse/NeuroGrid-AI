@@ -53,3 +53,27 @@ def test_empty_command_is_rejected():
         assert "empty" in str(exc).lower()
     else:
         raise AssertionError("Expected empty command to be rejected")
+
+
+def test_operator_command_routes_to_expected_scenario():
+    brain = CityBrain()
+    traffic = brain.run("Optimise city traffic", request_id="traffic-infer-0001")
+    assert traffic["scenario"]["id"] == "peak_traffic"
+    infrastructure = brain.run("Analyse infrastructure health", request_id="infra-infer-0001")
+    assert infrastructure["scenario"]["id"] == "infrastructure_health"
+
+
+def test_agent_failure_does_not_abort_other_agents():
+    brain = CityBrain()
+    original = brain._execute_agent
+
+    def fail_traffic(agent_id, command_id, context):
+        if agent_id == "traffic":
+            raise RuntimeError("synthetic test failure")
+        return original(agent_id, command_id, context)
+
+    brain._execute_agent = fail_traffic
+    result = brain.run("Optimise city traffic", scenario="peak_traffic", request_id="recovery-test-0001")
+    assert result["status"] == "completed_with_errors"
+    assert any(item["status"] == "failed" for item in result["results"])
+    assert result["snapshot"]["revision"] == 1
